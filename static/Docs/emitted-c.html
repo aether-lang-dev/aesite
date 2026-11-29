@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.952</span>
+      <span class="vtag">v0.953</span>
     </nav>
   </div>
 </header>
@@ -690,10 +690,27 @@ aetherc --emit=csrc --with=fs,net,os,extern --lib-package=std \
 <p><code>make check-emitted-c</code> (<code>scripts/check-emitted-c.sh</code>, a stage of <code>make ci</code>) compiles the stdlib as above, plus every example, from the repo root, then:</p>
 <ul><li><strong>from another directory,</strong> by absolute path, with <code>AETHER_HOME</code> and <code>--file-prefix-map=&lt;root&gt;/=</code>;</li><li><strong>for every release target:</strong> linux, windows, darwin and freebsd, each on x86_64 and aarch64.</li></ul>
 <p>It fails on any byte difference, naming the file and the first lines of the diff.</p>
+<h2 id="the-mirror">The mirror</h2>
+<p><a href="https://github.com/aether-lang-dev/aether-emitted-c">aether-lang-dev/aether-emitted-c</a> holds, under a tag <code>vX.Y.Z</code> for each release from 0.952.0 on, what <code>scripts/emit-c-corpus.sh</code> builds in a checkout of that tag with that release's own <code>aetherc</code>:</p>
+<ul><li>the stdlib's C, header and catalog (as above);</li><li>each example's C;</li><li>the runtime, std and example sources the <code>#line</code> directives name;</li><li><code>LICENSE</code> and <code>PROVENANCE</code>, which records the source commit, the compiler's version and sha256, the exact commands, and how to compile the C.</li></ul>
+<p>To check a tag yourself:</p>
+<pre><code>git clone --branch vX.Y.Z --depth <span class="num">1</span> https://github.com/aether-lang-dev/aether
+cd aether
+gh release download vX.Y.Z --pattern <span class="str">'aether-X.Y.Z-linux-x86_64.tar.gz'</span>
+sh scripts/verify-release-asset.sh aether-lang-dev/aether vX.Y.Z aether-X.Y.Z-linux-x86_64.tar.gz
+tar xzf aether-X.Y.Z-linux-x86_64.tar.gz bin/aetherc
+sh scripts/emit-c-corpus.sh <span class="str">"$PWD/bin/aetherc"</span> ../corpus
+git clone --branch vX.Y.Z --depth <span class="num">1</span> https://github.com/aether-lang-dev/aether-emitted-c ../mirror
+diff -r --exclude=.git --exclude=README.md --exclude=.github ../corpus ../mirror</code></pre>
+<p>A tag older than the script needs the script from a newer checkout, copied into <code>scripts/</code>. That's what the release job does.</p>
+<p><code>.github/workflows/emitted-c-mirror.yml</code> publishes it. <code>release.yml</code> calls it after publishing a release from <code>main</code>, and it can be run by hand for a given tag. Each run:</p>
+<ol><li><strong>verifies the release's <code>aetherc</code></strong> with <code>scripts/verify-release-asset.sh</code>;</li><li><strong>builds the corpus twice, from two directories,</strong> and refuses to publish unless the trees are byte-identical;</li><li><strong>compiles the stdlib's C</strong> with the command <code>PROVENANCE</code> gives;</li><li><strong>commits the corpus to the mirror and tags it.</strong> The mirror's own <code>README.md</code> and <code>.github/</code> are kept.</li></ol>
+<p>A tag the mirror already has is never rewritten. A rerun that builds the same tree does nothing, and one that builds a different tree fails.</p>
+<p>The push uses a GitHub App installed on the mirror alone. Its client ID is the variable <code>MIRROR_APP_CLIENT_ID</code> and its private key the secret <code>MIRROR_APP_KEY</code>, both in the <code>emitted-c-mirror</code> environment, which only <code>main</code> may use. Until both are set, a run builds and checks the corpus and skips only the push, saying so in the job summary.</p>
 <nav class="doc-prevnext" aria-label="Previous and next page"><a class="pn-prev" href="/Docs/edge-cases.html"><span class="pn-k">Previous</span><span class="pn-t">Edge cases: what is settled, and what only happens to be true</span></a><a class="pn-next" href="/Docs/glossary.html"><span class="pn-k">Next</span><span class="pn-t">Glossary</span></a></nav>
       </article>
     </main>
-    <nav class="toc" aria-label="On this page"><div class="toc-h">On this page</div><a href="#what-it-depends-on" class="l2" data-id="what-it-depends-on">What it depends on</a><a href="#the-stdlib-as-c" class="l2" data-id="the-stdlib-as-c">The stdlib as C</a><a href="#the-gate" class="l2" data-id="the-gate">The gate</a></nav>
+    <nav class="toc" aria-label="On this page"><div class="toc-h">On this page</div><a href="#what-it-depends-on" class="l2" data-id="what-it-depends-on">What it depends on</a><a href="#the-stdlib-as-c" class="l2" data-id="the-stdlib-as-c">The stdlib as C</a><a href="#the-gate" class="l2" data-id="the-gate">The gate</a><a href="#the-mirror" class="l2" data-id="the-mirror">The mirror</a></nav>
   </div>
 </div>
 <script src="/docs.js" defer></script>
@@ -702,7 +719,7 @@ aetherc --emit=csrc --with=fs,net,os,extern --lib-package=std \
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.952 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.953 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>

@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.952</span>
+      <span class="vtag">v0.953</span>
     </nav>
   </div>
 </header>
@@ -687,6 +687,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
 <p>Which releases those are is fixed by the <strong>signing floor</strong>, 0.927.0, the first release published by a <code>release.yml</code> with the <code>sign</code> job. A release at or above it without <code>SHA256SUMS</code> is refused, and so is one without <code>SHA256SUMS.sigstore.json</code> when <code>cosign</code> is installed: whether a release is signed is never read from the release itself, so someone who can edit a release cannot delete both files and have its archive taken on the digest, which they can change too. The floor is written once per language, as <code>SIGNED_SINCE</code> in <code>get.sh</code>, <code>AE_SIGNED_SINCE</code> in <code>tools/ae_version.c</code> and <code>signed_since</code> in <code>scripts/verify-release-asset.sh</code>; <code>make check-tests</code> fails when they differ (<code>tests/scripts/check_signing_floor.sh</code>). The <code>publish</code> job reads it from the workflow's own commit and fails, before anything is published, a release at or above it that the <code>sign</code> job left without either file, and a release below it, since this workflow signs every release: a floor set too high is caught at the next release.</p>
 <p>The release workflow verifies the previous release the same way before its ABI matrix runs it (<code>scripts/verify-release-asset.sh</code>, taken from the workflow's own commit, since the release's tag can predate it), since that release runs inside the job that builds the next one.</p>
 <h2 id="verifying-by-hand">Verifying by hand</h2>
+<p>You need <strong>gh 2.74.0 or newer</strong>: it's the first that reports an asset's sha256 digest, and <code>gh attestation verify</code> arrived in 2.49.0. You also need cosign for the signature. Check <code>gh --version</code> first: distribution packages lag well behind (Debian's gh is 2.23), so install gh from https://github.com/cli/cli#installation when yours is older. <code>scripts/verify-release-asset.sh</code> refuses an older gh up front.</p>
 <pre><code>tag=v0.<span class="num">930.0</span>
 gh release download <span class="str">"$tag"</span> --repo aether-lang-dev/aether \
     --pattern <span class="str">'aether-*-linux-x86_64.tar.gz'</span> --pattern <span class="str">'SHA256SUMS*'</span>
@@ -707,7 +708,7 @@ cosign verify-blob --bundle SHA256SUMS.sigstore.json \
 gh attestation verify aether-*-linux-x86_64.tar.gz --repo aether-lang-dev/aether \
     --cert-identity-regex <span class="str">"$id"</span> \
     --cert-oidc-issuer https://token.actions.githubusercontent.com</code></pre>
-<p>Or, with <code>gh</code> alone: <code>sh scripts/verify-release-asset.sh aether-lang-dev/aether "$tag" aether-*-linux-x86_64.tar.gz</code>.</p>
+<p>Or, with gh (2.74.0 or newer) alone: <code>sh scripts/verify-release-asset.sh aether-lang-dev/aether "$tag" aether-*-linux-x86_64.tar.gz</code>.</p>
 <nav class="doc-prevnext" aria-label="Previous and next page"><a class="pn-prev" href="/Docs/quote.html"><span class="pn-k">Previous</span><span class="pn-t">quote: a trailing block handed over as a tree</span></a><a class="pn-next" href="/Docs/swiftui-ios-app.html"><span class="pn-k">Next</span><span class="pn-t">Using an Aether library from a SwiftUI iOS app</span></a></nav>
       </article>
     </main>
@@ -720,7 +721,7 @@ gh attestation verify aether-*-linux-x86_64.tar.gz --repo aether-lang-dev/aether
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.952 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.953 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>
