@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.955</span>
+      <span class="vtag">v0.958</span>
     </nav>
   </div>
 </header>
@@ -2310,7 +2310,11 @@ let d = a - b                         // difference (members of a not in b)
 if Perm.Exec in u { ... }             // membership test
 if a &lt;= u { ... }                     // is a a subset of u?
 let n = card(u)                       // how many members are set</code></pre>
-<p>A bit set is <strong>nominal</strong> and strictly typed: it never implicitly converts to or from an integer, and two bit sets interoperate only when they are over the same enum. Members must have values in <code>0..63</code> (the width of the backing word). <code>card</code> is a reserved call form, like <code>sizeof</code>, and applies only to a bit set.</p>
+<p>A bit set is <strong>nominal</strong> and strictly typed: it never implicitly converts to or from an integer, and two bit sets interoperate only when they are over the same enum. Its word crosses with an explicit <code>as</code>, as a bitstruct's does: <code>s as uint64</code> is the word (bit <code>n</code> set for the member of value <code>n</code>), what a C function that takes the set is given, and <code>w as bit_set[Perm]</code> is the set of a word:</p>
+<pre><code>extern perms_store(word: uint64)
+perms_store(a as uint64)                  // the set's word
+let again = (a as uint64) as bit_set[Perm]  // the same set</code></pre>
+<p>Members must have values in <code>0..63</code> (the width of the backing word). <code>card</code> is not reserved: it is a builtin function, as <code>free</code> is, and a <code>card</code> in scope (a function of the program's or a module's own, one imported by name, a parameter, a local) shadows it by the rules any name follows. A call <code>card(...)</code> is the bit set built-in only when there is none. The built-in takes one bit set.</p>
 <h2 id="bitstructs">Bitstructs</h2>
 <p>A <strong>bitstruct</strong> is a named bit layout over a single unsigned integer. It is the tool for packed headers, hardware registers, and wire formats.</p>
 <pre><code>bitstruct DnsFlags : uint16_t {
@@ -3772,7 +3776,7 @@ process_file(path: string) {
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.955 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.958 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>
