@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.959</span>
+      <span class="vtag">v0.960</span>
     </nav>
   </div>
 </header>
@@ -655,10 +655,14 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
 <a href="/Docs/bootstrap-from-source.html">Bootstrapping Aether from source (HEAD)</a>
 <a href="/Docs/release-glibc-portability.html">Release binary portability across glibc versions</a>
 <div class="grp">More</div>
+<a href="/Docs/README.html">Aether documentation</a>
 <a href="/Docs/abi-policy.html">ABI compatibility: what a shipped library promises</a>
 <a href="/Docs/ae-pad.html">ae pad, struct layout and padding</a>
 <a href="/Docs/aether-vs-hcl.html">Aether and HCL</a>
+<a href="/Docs/build-a-service.html">Build a service</a>
+<a href="/Docs/coming-from-go-rust-erlang.html">Coming from Go, Rust or Erlang</a>
 <a href="/Docs/compiled-module-artifacts.html">Compiled module artifacts (.aea)</a>
+<a href="/Docs/compiler-tour.html">A tour of the compiler</a>
 <a href="/Docs/edge-cases.html">Edge cases: what is settled, and what only happens to be true</a>
 <a href="/Docs/emitted-c.html">The C aetherc emits</a>
 <a href="/Docs/glossary.html">Glossary</a>
@@ -1017,7 +1021,7 @@ main() {
 }</code></pre>
 <p><strong>How it works:</strong></p>
 <p>After module orchestration, the compiler clones each module's function and constant AST nodes into the main program with namespace-prefixed names (<code>double_it</code> → <code>mymath_double_it</code>). Intra-module calls, constant references, and constant-to-constant references (e.g., <code>const DOUBLE_BASE = BASE * 2</code>) are renamed automatically. Function parameters and local variables correctly shadow module constants, <code>check(SCALE) { return SCALE }</code> returns the parameter, not the module constant <code>SCALE</code>. This makes the entire downstream pipeline (type inference, type checking, codegen) work without modification, merged functions are just regular top-level functions.</p>
-<p><strong>Tree-shake of unused merges.</strong> Immediately after merging and before typechecking, <code>module_mark_unreachable</code> runs a mark over the program AST. It seeds reachability from <code>main</code>, every actor handler, every <code>export</code> statement, and every non-imported user function/builder, then closes over <code>AST_FUNCTION_CALL</code>, <code>AST_IDENTIFIER</code>, and <code>AST_MEMBER_ACCESS</code> references, including suffix matches that handle glob-import (<code>import mymath (*)</code>) and selective-import (<code>import mymath (cube)</code>) shorthands. Imported function and builder definitions outside the closure are only recorded: the typechecker checks them like every other function (see <a href="#every-function-of-every-module-is-checked">Every function of every module is checked</a>), and <code>module_sweep_unreachable</code> drops them from the AST right after type checking, so the C compiler never sees them. Constants stay (cheap, and pruning them would need a separate pass keyed on identifier references). A program emits the same functions as when the prune ran before checking; only the checking covers more.</p>
+<p><strong>Tree-shake of unused merges.</strong> Immediately after merging and before typechecking, <code>module_mark_unreachable</code> runs a mark over the program AST. It seeds reachability from <code>main</code>, every actor handler, every <code>export</code> statement, and every non-imported user function/builder, then closes over <code>AST_FUNCTION_CALL</code>, <code>AST_IDENTIFIER</code>, and <code>AST_MEMBER_ACCESS</code> references, including suffix matches that handle glob-import (<code>import mymath (*)</code>) and selective-import (<code>import mymath (cube)</code>) shorthands. Imported function and builder definitions outside the closure are only recorded: the typechecker checks them like every other function (see <a href="#every-function-of-every-module-is-checked">Every function of every module is checked</a>), and <code>module_sweep_unreachable</code> drops them from the AST right after type checking, so the C compiler never sees them. The imported constants nothing names go with them (<code>module_sweep_unreferenced_consts</code>): a constant is named only by its merged name, which the merge gives every use of it (a qualified <code>ns.NAME</code> is read as <code>ns_NAME</code>), never by the bare name its module wrote, which may be another declaration's, nor by a string literal's text. A package library (<code>--lib-package</code>) keeps its own such constants in the program for its catalog, which records each value as text, and defines no static for them (#3892). Nor does a module's scalar or string constant that only file-scope initializers name: C's <code>static const</code> initializer must be a constant expression, so codegen writes such a constant there as its own value (#2799), and its static would be one nothing references. A program emits the same functions as when the prune ran before checking; only the checking covers more.</p>
 <p><strong>Native link dependencies (<code>@link</code>).</strong> A module that wraps a native library declares its own link flags at the top of <code>module.ae</code>:</p>
 <pre><code>@link("-laether_sqlite -lsqlite3 -lm")</code></pre>
 <p>When the module is in a program's resolved import closure, codegen unions every declared flag (first-seen order, deduplicated) into the <code>// aether-link:</code> comment on the first line of the generated C, which downstream C builds read to link without undefined-reference archaeology. Declaring is enough; there is no central registry to edit. Token order within one <code>@link</code> is preserved, which matters for single-pass linkers (veneer archive before the library it references).</p>
@@ -1048,7 +1052,7 @@ main() {
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.959 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.960 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>

@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.959</span>
+      <span class="vtag">v0.960</span>
     </nav>
   </div>
 </header>
@@ -655,10 +655,14 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
 <a href="/Docs/bootstrap-from-source.html">Bootstrapping Aether from source (HEAD)</a>
 <a href="/Docs/release-glibc-portability.html">Release binary portability across glibc versions</a>
 <div class="grp">More</div>
+<a href="/Docs/README.html">Aether documentation</a>
 <a href="/Docs/abi-policy.html">ABI compatibility: what a shipped library promises</a>
 <a href="/Docs/ae-pad.html">ae pad, struct layout and padding</a>
 <a href="/Docs/aether-vs-hcl.html">Aether and HCL</a>
+<a href="/Docs/build-a-service.html">Build a service</a>
+<a href="/Docs/coming-from-go-rust-erlang.html">Coming from Go, Rust or Erlang</a>
 <a href="/Docs/compiled-module-artifacts.html">Compiled module artifacts (.aea)</a>
+<a href="/Docs/compiler-tour.html">A tour of the compiler</a>
 <a href="/Docs/edge-cases.html">Edge cases: what is settled, and what only happens to be true</a>
 <a href="/Docs/emitted-c.html">The C aetherc emits</a>
 <a href="/Docs/glossary.html">Glossary</a>
@@ -672,7 +676,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <article class="doc-body" id="doc">
         <div class="bc"><span class="prompt">$</span>docs / start</div>
 <h1 id="learn-aether-the-tutorial">Learn Aether: the tutorial</h1>
-<p>This tutorial is the story told alongside <a href="https://github.com/aether-lang-dev/aether/blob/main/examples/README.md">the path through the examples</a>. The path is the code: one file per idea, each saying how to run it and ending with what it prints. This page says what each step shows and why it comes where it does. The first two chapters, the language and actors, also list the mistakes newcomers make and end with exercises and their answers. A <a href="#quick-reference">quick reference</a> of the syntax closes the page.</p>
+<p>This tutorial is the story told alongside <a href="https://github.com/aether-lang-dev/aether/blob/main/examples/README.md">the path through the examples</a>. The path is the code: one file per idea, each saying how to run it and ending with what it prints. This page says what each step shows and why it comes where it does. Every chapter puts programs on the page that CI runs, lists the mistakes newcomers make there, and ends with exercises and their answers. A <a href="#quick-reference">quick reference</a> of the syntax closes the page.</p>
 <p>Read a chapter, then run its examples in order from the repository root and change them:</p>
 <pre><code>ae run examples/<span class="num">01</span>-language/<span class="num">01</span>-hello.ae</code></pre>
 <p>Every program on this page is compiled by CI, and the ones followed by their output are run and compared, so what you read is what Aether does today. <a href="/Docs/getting-started.html">Getting started</a> installs the toolchain; the <a href="/Docs/glossary.html">glossary</a> defines the words this page uses; the <a href="/Docs/language-reference.html">language reference</a> has everything else.</p>
@@ -992,23 +996,680 @@ got 6</code></pre>
 <p>The standard library follows two rules from chapter 1 everywhere. A call that can fail returns its value and an error string, so a program checks <code>err</code> and goes on. What a module hands out as a <code>ptr</code> (a JSON document, a server, a socket) is a handle the program frees through that module.</p>
 <ul><li><strong>Files and processes.</strong> <code>std.fs</code> reads, writes and walks the file system. <code>std.os</code> runs a program from an argument list, with no shell in between, and reads what it prints and its status.</li><li><strong>Data.</strong> <code>std.json</code> parses into a tree the program frees once, and builds documents to encode.</li><li><strong>The network.</strong> <code>std.http</code> serves by route and fetches: the same server API carries middleware, health probes and metrics, HTTP/2 and TLS, and <code>std.http.proxy</code> forwards to upstreams. <code>std.tcp</code> is the socket itself, the layer HTTP runs on: a byte stream, so a protocol says where a message ends.</li><li><strong>Logs and secrets.</strong> <code>std.log</code> writes levelled lines. The <code>std.cryptography</code> modules are written in Aether: hashes, HMACs, signatures, and the pure-Aether TLS.</li></ul>
 <p>The <a href="/Docs/stdlib-reference.html">standard library reference</a> lists every module and call.</p>
+<h3 id="files">Files</h3>
+<p>A call that touches the file system returns its result and an error string, empty on success. <code>defer</code> puts the clean-up next to what it cleans:</p>
+<pre><code>import std.fs
+import std.string
+
+main() {
+    dir, err = fs.make_temp_dir("", "tour-")
+    if err != "" {
+        println("no temp dir: ${err}")
+        exit(1)
+    }
+    defer fs.remove_tree(dir)
+
+    path = fs.join_clean(dir, "todo.txt")
+    werr = fs.write(path, "buy milk\ncall the bank\n")
+    if werr != "" {
+        println("write failed: ${werr}")
+        exit(1)
+    }
+    text, rerr = fs.read(path)
+    lines = string.lines(string.trim(text))
+    println("${string.seq_length(lines)} lines, the first is \"${string.seq_head(lines)}\", read error [${rerr}]")
+
+    _, missing = fs.read(fs.join_clean(dir, "nope.txt"))
+    println("reading a missing file is an error: ${missing != ""}")
+}</code></pre>
+<pre><code>2 lines, the first is "buy milk", read error []
+reading a missing file is an error: true</code></pre>
+<p><code>string.lines</code> gives the lines as a sequence: <code>seq_length</code> counts it and <code>seq_head</code> is its first element (<a href="/Docs/sequences.html">sequences</a> has the rest).</p>
+<h3 id="json">JSON</h3>
+<p><code>json.parse</code> gives a tree the program frees once, with <code>json.free</code> on the root. A value built with <code>json.str</code> or <code>json.from_int</code> belongs to the object it is set into, so only the root is freed:</p>
+<pre><code>import std.json
+
+main() {
+    text = &lt;&lt;JSON
+{"service": "api", "port": 8080, "owners": ["ada", "grace"]}
+JSON
+    doc, err = json.parse(text)
+    if err != "" {
+        println("bad config: ${err}")
+        exit(1)
+    }
+    defer json.free(doc)
+
+    port, _ = json.object_get(doc, "port")
+    owners, _ = json.object_get(doc, "owners")
+    first, _ = json.array_get(owners, 0)
+    name, _ = json.get_string(first)
+    println("port ${json.get_int(port)}, ${json.array_size(owners)} owners, the first is ${name}")
+
+    answer = json.obj()
+    defer json.free(answer)
+    json.set(answer, "status", json.str("ok"))
+    json.set(answer, "port", json.from_int(json.get_int(port)))
+    out, _ = json.encode(answer)
+    println(out)
+}</code></pre>
+<pre><code>port 8080, 2 owners, the first is ada
+{"status":"ok","port":8080}</code></pre>
+<h3 id="serving-and-fetching-http">Serving and fetching HTTP</h3>
+<p>A server routes a path to a handler, a function that takes the request and fills the response. <code>server_start_background</code> serves on its own threads, so the same program can call itself; port 0 asks the system for a free one:</p>
+<pre><code>import std.http
+
+hello(req: ptr, res: ptr, ud: ptr) {
+    name = http.get_query_param(req, "name")
+    if name == "" {
+        name = "stranger"
+    }
+    http.response_set_status(res, 200)
+    http.response_set_header(res, "Content-Type", "text/plain")
+    http.response_set_body(res, "hello, ${name}")
+}
+
+main() {
+    server = http.server_create(0)
+    defer http.server_free(server)
+    err = http.server_bind(server, "127.0.0.1", 0)
+    if err != "" {
+        println("cannot listen: ${err}")
+        exit(1)
+    }
+    http.server_get(server, "/hello", hello, null)
+    started = http.server_start_background(server)
+    if started != "" {
+        println("cannot serve: ${started}")
+        exit(1)
+    }
+    base = "http://127.0.0.1:${http.server_port(server)}"
+
+    body, gerr = http.get("${base}/hello?name=Ada")
+    println("${body} [${gerr}]")
+    body2, _ = http.get("${base}/hello")
+    println(body2)
+    _, missing = http.get("${base}/missing")
+    println("a 404 is an error: ${missing != ""}")
+    http.server_stop(server)
+}</code></pre>
+<pre><code>hello, Ada []
+hello, stranger
+a 404 is an error: true</code></pre>
+<p>A real service calls <code>http.server_start(server)</code> instead, which serves until the process is stopped; <a href="https://github.com/aether-lang-dev/aether/tree/main/examples/03-std/05-http-server.ae">05-http-server</a> adds middleware, health probes and metrics, and <a href="/Docs/http-server.html">HTTP server</a> is the guide.</p>
+<h3 id="common-mistakes">Common mistakes</h3>
+<ul><li><strong>Dropping the error.</strong> <code>text, _ = fs.read(path)</code> reads a missing file as an empty string. Keep the error until you have decided what a failure means for the program.</li><li><strong>Freeing a JSON value twice.</strong> A value set into an object or pushed into an array belongs to it; <code>json.free</code> on the root frees it. Free only what you parsed or built at the top.</li><li><strong>Reading a number with the wrong getter.</strong> <code>json.get_int</code> on <code>250.5</code> gives 250. Check <code>json.type(v)</code>, or use <code>json.get_number</code> for a value that may have a fraction.</li><li><strong>A reserved word as a name.</strong> <code>reply</code>, <code>state</code>, <code>message</code> and <code>match</code> are keywords, so <code>reply = json.obj()</code> does not compile; the error suggests a name. A backtick (`<code> </code>reply<code> </code>`) keeps the word when you need it, as for a field named by a protocol.</li><li><strong><code>server_start</code> where a test needs <code>server_start_background</code>.</strong> The first never returns, so nothing after it runs.</li><li><strong>Building a shell command from input.</strong> <code>os.system("ls ${dir}")</code> runs whatever <code>dir</code> says. <code>os.run_capture(program, args, env)</code> takes the arguments as a list and starts no shell (<a href="https://github.com/aether-lang-dev/aether/tree/main/examples/03-std/03-processes.ae">03-processes</a>).</li></ul>
+<h3 id="exercises">Exercises</h3>
+<p><strong>1. Lines and words.</strong> For the text <code>"the quick brown fox\njumps over\nthe lazy dog\n"</code>, print how many lines and how many words it has.</p>
+<p>&lt;details&gt; &lt;summary&gt;An answer&lt;/summary&gt;</p>
+<pre><code>import std.string
+
+count_words(text: string) -&gt; int {
+    flat = string.replace_all(string.trim(text), "\n", " ")
+    words = string.split_to_seq(flat, " ")
+    return string.seq_length(words)
+}
+
+main() {
+    text = "the quick brown fox\njumps over\nthe lazy dog\n"
+    lines = string.lines(string.trim(text))
+    println("${string.seq_length(lines)} lines, ${count_words(text)} words")
+}</code></pre>
+<pre><code>3 lines, 9 words</code></pre>
+<p>&lt;/details&gt;</p>
+<p><strong>2. The best score.</strong> Parse <code>[{"name": "ada", "score": 91}, {"name": "grace", "score": 97}, {"name": "alan", "score": 88}]</code> and print who scored highest, and the score.</p>
+<p>&lt;details&gt; &lt;summary&gt;An answer&lt;/summary&gt;</p>
+<pre><code>import std.json
+
+main() {
+    text = &lt;&lt;JSON
+[{"name": "ada", "score": 91}, {"name": "grace", "score": 97}, {"name": "alan", "score": 88}]
+JSON
+    doc, err = json.parse(text)
+    if err != "" {
+        println(err)
+        exit(1)
+    }
+    defer json.free(doc)
+
+    best = ""
+    best_score = -1
+    for i in 0..json.array_size(doc) {
+        entry, _ = json.array_get(doc, i)
+        score_v, _ = json.object_get(entry, "score")
+        score = json.get_int(score_v)
+        if score &gt; best_score {
+            name_v, _ = json.object_get(entry, "name")
+            name, _ = json.get_string(name_v)
+            best = name
+            best_score = score
+        }
+    }
+    println("${best} with ${best_score}")
+}</code></pre>
+<pre><code>grace with 97</code></pre>
+<p>&lt;/details&gt;</p>
+<p><strong>3. An adding service.</strong> Serve <code>/sum?a=2&amp;b=3</code>, answering <code>5</code>, and a 400 when <code>a</code> or <code>b</code> is not an integer. Call it both ways from the same program.</p>
+<p>&lt;details&gt; &lt;summary&gt;An answer&lt;/summary&gt;</p>
+<pre><code>import std.http
+import std.string
+
+sum(req: ptr, res: ptr, ud: ptr) {
+    a, aerr = string.to_int(http.get_query_param(req, "a"))
+    b, berr = string.to_int(http.get_query_param(req, "b"))
+    if aerr != "" || berr != "" {
+        http.response_set_status(res, 400)
+        http.response_set_body(res, "a and b must be integers")
+        return
+    }
+    http.response_set_status(res, 200)
+    http.response_set_body(res, "${a + b}")
+}
+
+main() {
+    server = http.server_create(0)
+    defer http.server_free(server)
+    err = http.server_bind(server, "127.0.0.1", 0)
+    if err != "" {
+        println("cannot listen: ${err}")
+        exit(1)
+    }
+    http.server_get(server, "/sum", sum, null)
+    started = http.server_start_background(server)
+    if started != "" {
+        println("cannot serve: ${started}")
+        exit(1)
+    }
+    base = "http://127.0.0.1:${http.server_port(server)}"
+    body, _ = http.get("${base}/sum?a=2&amp;b=3")
+    println("2 + 3 = ${body}")
+    _, bad = http.get("${base}/sum?a=two&amp;b=3")
+    println("a word is refused: ${bad != ""}")
+    http.server_stop(server)
+}</code></pre>
+<pre><code>2 + 3 = 5
+a word is refused: true</code></pre>
+<p>&lt;/details&gt;</p>
 <hr>
 <h2 id="4-c-and-other-languages">4. C and other languages</h2>
 <p><a href="https://github.com/aether-lang-dev/aether/tree/main/examples/04-interop/01-libc.ae">01-libc</a> · <a href="https://github.com/aether-lang-dev/aether/tree/main/examples/04-interop/02-own-c/main.ae">02-own-c</a> · <a href="https://github.com/aether-lang-dev/aether/tree/main/examples/04-interop/03-callbacks.ae">03-callbacks</a> · <a href="https://github.com/aether-lang-dev/aether/tree/main/examples/04-interop/04-embedding/greeter.ae">04-embedding</a> · <a href="https://github.com/aether-lang-dev/aether/tree/main/examples/04-interop/06-java-host/aether/manifest.ae">06-java-host</a> · <a href="https://github.com/aether-lang-dev/aether/tree/main/examples/04-interop/07-limits/script.ae">07-limits</a></p>
 <p>Aether compiles to C, so C is one declaration away in both directions. <code>extern</code> declares a C function to call; <code>@source</code> ships a C file with a module; <code>@c_callback</code> hands an Aether function to C as a function pointer. The other way, <code>ae build --emit=obj</code> (or <code>--emit=lib</code>) makes an Aether file a library a C program links, each function an <code>aether_&lt;name&gt;</code> export.</p>
 <p>A program that runs Aether code it does not control bounds it: every export runs in an execution frame, so a panic, a deadline, a cancel from another thread or a memory budget ends the call and gives the host an outcome. A deadline or a cancel lands at the call's next safe point, a loop head, so code with no loop (straight-line code, or a long C call) runs on until it returns. Other languages (Lua, Python, Tcl, JavaScript, Go and more) run under the sandbox of chapter 5 through <a href="https://github.com/aether-lang-dev/aether-guest-languages">aether-guest-languages</a>, a separate repository. <a href="/Docs/c-interop.html">C interoperability</a> and <a href="/Docs/emit-lib.html">emit=lib</a> are the references.</p>
+<h3 id="calling-c">Calling C</h3>
+<p><code>extern</code> declares a C function by its name and types, and the call is an ordinary call. <code>@extern("c_name")</code> gives a C function an Aether name of its own:</p>
+<pre><code>extern abs(x: int) -&gt; int
+extern strtoll(s: string, end: ptr, base: int) -&gt; long // C long long
+extern sqrt(x: float) -&gt; float
+
+@extern("strlen") byte_count(s: string) -&gt; size_t
+
+main() {
+    println("abs(-42) = ${abs(-42)}")
+    println("strtoll(\"ff\", 16) = ${strtoll("ff", null, 16)}")
+    println("sqrt(2) = ${sqrt(2.0)}")
+    println("byte_count(\"héllo\") = ${byte_count("héllo")}")
+}</code></pre>
+<pre><code>abs(-42) = 42
+strtoll("ff", 16) = 255
+sqrt(2) = 1.41421
+byte_count("héllo") = 6</code></pre>
+<p><code>byte_count</code> counts bytes, not letters: <code>é</code> is two bytes in UTF-8.</p>
+<h3 id="handing-c-a-function">Handing C a function</h3>
+<p>C that wants a function pointer (a comparator, a handler, a hook) takes an Aether function by name. <code>@c_callback</code> keeps its C symbol visible to the linker, which a library in another file needs:</p>
+<pre><code>extern qsort(base: ptr, count: size_t, size: size_t, compare: ptr)
+
+@c_callback
+ascending(a: ptr, b: ptr) -&gt; int {
+    x = (a as int[])[0]
+    y = (b as int[])[0]
+    if x &lt; y {
+        return -1
+    }
+    if x &gt; y {
+        return 1
+    }
+    return 0
+}
+
+main() {
+    nums = [42, 7, 19, 3]
+    qsort(nums, nums.len, sizeof(int), ascending)
+    println("${nums[0]} ${nums[1]} ${nums[2]} ${nums[3]}")
+}</code></pre>
+<pre><code>3 7 19 42</code></pre>
+<p>The array goes to C as a pointer to its elements, so <code>qsort</code> sorts the program's own memory in place.</p>
+<h3 id="common-mistakes">Common mistakes</h3>
+<ul><li><strong>A width C does not use.</strong> The compiler writes the C prototype from the extern, and no C compiler compares it with the real one, so a wrong width is a wrong call, not an error. A C <code>size_t</code>, <code>int64_t</code> or <code>long long</code> is a <code>long</code> (or <code>size_t</code>) here, never an <code>int</code>. C's own <code>long</code> is 32 bits on Windows and 64 elsewhere: bind a function that uses it through <code>int64_t</code> or <code>int</code> (<a href="/Docs/c-interop.html#type-mapping">C interop, type mapping</a>).</li><li><strong>A <code>malloc</code>'d string without <code>@heap</code>.</strong> An extern's <code>-&gt; string</code> is borrowed: the place that stores it copies the characters, and nothing frees C's buffer. A C function that returns a string it <code>malloc</code>'d must say <code>-&gt; string @heap</code>, so the string is adopted and freed with its last reference; without it, every call leaks (<a href="/Docs/c-interop.html#string-ownership-across-the-ffi-boundary">string ownership across the FFI</a>).</li><li><strong>Passing a buffer's data where its handle is wanted.</strong> <code>std.bytes</code> and the <code>std.cryptography</code> modules take the handle <code>bytes.new()</code> gives, as a <code>ptr</code>; <code>bytes.data(b)</code> is also a <code>ptr</code>, so the wrong one compiles and crashes later.</li><li><strong>A C file the build does not know.</strong> Your own C goes in with <code>@source("shim.c")</code> at the top of the file, so <code>ae run</code> builds it with no flags (<a href="https://github.com/aether-lang-dev/aether/tree/main/examples/04-interop/02-own-c/main.ae">02-own-c</a>).</li></ul>
+<h3 id="exercises">Exercises</h3>
+<p><strong>1. Other bases.</strong> Use C's <code>strtoll</code> to read <code>101010</code> as binary and <code>777</code> as octal.</p>
+<p>&lt;details&gt; &lt;summary&gt;An answer&lt;/summary&gt;</p>
+<pre><code>extern strtoll(s: string, end: ptr, base: int) -&gt; long
+
+main() {
+    println("101010 in base 2 is ${strtoll("101010", null, 2)}")
+    println("777 in base 8 is ${strtoll("777", null, 8)}")
+}</code></pre>
+<pre><code>101010 in base 2 is 42
+777 in base 8 is 511</code></pre>
+<p>&lt;/details&gt;</p>
+<p><strong>2. Sorted by size.</strong> Sort <code>[-9, 4, -1, 7, -3]</code> with <code>qsort</code> by absolute value, using C's <code>abs</code> in the comparator.</p>
+<p>&lt;details&gt; &lt;summary&gt;An answer&lt;/summary&gt;</p>
+<pre><code>extern qsort(base: ptr, count: size_t, size: size_t, compare: ptr)
+extern abs(x: int) -&gt; int
+
+@c_callback
+by_size(a: ptr, b: ptr) -&gt; int {
+    x = abs((a as int[])[0])
+    y = abs((b as int[])[0])
+    if x &lt; y {
+        return -1
+    }
+    if x &gt; y {
+        return 1
+    }
+    return 0
+}
+
+main() {
+    nums = [-9, 4, -1, 7, -3]
+    qsort(nums, nums.len, sizeof(int), by_size)
+    out = ""
+    for i in 0..nums.len {
+        out = "${out} ${nums[i]}"
+    }
+    println("by size:${out}")
+}</code></pre>
+<pre><code>by size: -1 -3 4 7 -9</code></pre>
+<p>&lt;/details&gt;</p>
 <hr>
 <h2 id="5-containing-code">5. Containing code</h2>
 <p><a href="https://github.com/aether-lang-dev/aether/tree/main/examples/05-containment/01-sandbox.ae">01-sandbox</a> · <a href="https://github.com/aether-lang-dev/aether/tree/main/examples/05-containment/02-trusted-calls.ae">02-trusted-calls</a> · <a href="https://github.com/aether-lang-dev/aether/tree/main/examples/05-containment/03-audit.ae">03-audit</a> · <a href="https://github.com/aether-lang-dev/aether/tree/main/examples/05-containment/04-spawn-sandboxed.ae">04-spawn-sandboxed</a> · <a href="https://github.com/aether-lang-dev/aether/tree/main/examples/05-containment/05-capsicum.ae">05-capsicum</a> · <a href="https://github.com/aether-lang-dev/aether/tree/main/examples/05-containment/06-casper.ae">06-casper</a></p>
 <p>A sandbox is a list of grants: files it may read or write, environment variables, programs, network hosts. <code>sandbox.enforce(grants) callback { ... }</code> runs a block under them, and anything not granted is refused, the refusal recorded where <code>std.audit</code> can read it back. A trusted call lets the block use one service with your authority. A child process can be held to grants at its own libc calls, and on FreeBSD, Capsicum has the kernel enforce it. <a href="/Docs/containment-sandbox.html">The containment sandbox</a> is the reference.</p>
+<h3 id="a-sandbox-around-a-block">A sandbox around a block</h3>
+<p><code>sandbox.new</code> lists the grants; <code>sandbox.enforce</code> runs a block under them. Inside it, the std calls check every file, environment variable, program and host against the list, and the grants end with the block:</p>
+<pre><code>import std.fs
+import std.sandbox
+
+show(label: string, err: string) {
+    verdict = if err == "" { "allowed" } else { "refused" }
+    println("  ${label}: ${verdict}")
+}
+
+main() {
+    dir, err = fs.make_temp_dir("", "tour-sandbox-")
+    if err != "" {
+        println("no temp dir: ${err}")
+        exit(1)
+    }
+    defer fs.remove_tree(dir)
+    config = fs.join_clean(dir, "config.txt")
+    secret = fs.join_clean(dir, "secret.txt")
+    fs.write(config, "port=8080")
+    fs.write(secret, "hunter2")
+
+    worker = sandbox.new("worker") {
+        grant_fs_read(config)
+    }
+    defer sandbox.free(worker)
+
+    println("inside the sandbox:")
+    sandbox.enforce(worker) callback {
+        _, e1 = fs.read(config)
+        show("read config.txt", e1)
+        _, e2 = fs.read(secret)
+        show("read secret.txt", e2)
+        show("write config.txt", fs.write(config, "port=1"))
+    }
+    println("after it:")
+    _, e3 = fs.read(secret)
+    show("read secret.txt", e3)
+}</code></pre>
+<pre><code>inside the sandbox:
+  read config.txt: allowed
+  read secret.txt: refused
+  write config.txt: refused
+after it:
+  read secret.txt: allowed</code></pre>
+<h3 id="names-a-block-cannot-see">Names a block cannot see</h3>
+<p><code>hide</code> and <code>seal except</code> work at compile time, on names rather than on calls. <code>hide token</code> makes <code>token</code> invisible in the block, and a use of it does not compile:</p>
+<pre><code>main() {
+    token = "s3cr3t"
+    {
+        hide token
+        println(token)
+    }
+}</code></pre>
+<p>The compiler says:</p>
+<pre><code>error[E0304]: 'token' is hidden in this scope by `hide` or `seal except`</code></pre>
+<p><code>seal except</code> is the whitelist: the block sees only the names it lists, and its own locals:</p>
+<pre><code>render(name: string) -&gt; string {
+    return "&lt;p&gt;${name}&lt;/p&gt;"
+}
+
+main() {
+    token = "s3cr3t"
+    user = "Ada"
+    {
+        seal except user, render, println
+        println(render(user))
+    }
+    println("outside the block the token is still here: ${token != ""}")
+}</code></pre>
+<pre><code>&lt;p&gt;Ada&lt;/p&gt;
+outside the block the token is still here: true</code></pre>
+<h3 id="common-mistakes">Common mistakes</h3>
+<ul><li><strong>Expecting the grants to last.</strong> They hold inside the <code>sandbox.enforce</code> block and end with it, as the last line of the first program shows. Code that must stay contained runs inside the block.</li><li><strong>Taking <code>hide</code> for a sandbox.</strong> It stops the block from naming something; a function the block can see may still reach it through its own scope. The block that hides <code>fs</code> can call a visible <code>load(path)</code> that reads files. Grants are what stop the reading.</li><li><strong>Counting on the libc layer everywhere.</strong> The std calls check the grants on every platform. A C function the program calls through <code>extern</code> is checked only by the <code>LD_PRELOAD</code> layer, which exists on Linux and FreeBSD (<a href="/Docs/containment-sandbox.html">the containment sandbox</a> has the threat model and what each layer covers).</li><li><strong>Granting more than the job needs.</strong> A grant is a path or a pattern: <code>"${dir}/out/*"</code> lets a block write under <code>out/</code> and nowhere else. Start from nothing and add what the job asks for.</li></ul>
+<h3 id="exercises">Exercises</h3>
+<p><strong>1. Writes in one place.</strong> Let a block write files under <code>out/</code> only, and show that a write beside it is refused.</p>
+<p>&lt;details&gt; &lt;summary&gt;An answer&lt;/summary&gt;</p>
+<pre><code>import std.fs
+import std.sandbox
+
+show(label: string, err: string) {
+    verdict = if err == "" { "written" } else { "refused" }
+    println("${label}: ${verdict}")
+}
+
+main() {
+    dir, err = fs.make_temp_dir("", "tour-out-")
+    if err != "" {
+        println("no temp dir: ${err}")
+        exit(1)
+    }
+    defer fs.remove_tree(dir)
+    fs.mkdir_p(fs.join_clean(dir, "out"))
+
+    writer = sandbox.new("writer") {
+        grant_fs_write("${dir}/out/*")
+    }
+    defer sandbox.free(writer)
+
+    sandbox.enforce(writer) callback {
+        show("out/report.txt", fs.write(fs.join_clean(dir, "out/report.txt"), "done"))
+        show("notes.txt", fs.write(fs.join_clean(dir, "notes.txt"), "no"))
+    }
+}</code></pre>
+<pre><code>out/report.txt: written
+notes.txt: refused</code></pre>
+<p>&lt;/details&gt;</p>
+<p><strong>2. One variable, not the other.</strong> Set <code>APP_MODE</code> and <code>APP_TOKEN</code>, and let a block read the first only.</p>
+<p>&lt;details&gt; &lt;summary&gt;An answer&lt;/summary&gt;</p>
+<pre><code>import std.os
+import std.sandbox
+
+show(name: string) {
+    value = os.getenv(name)
+    shown = if value == "" { "(not set)" } else { value }
+    println("${name} = ${shown}")
+}
+
+main() {
+    os.setenv("APP_MODE", "production")
+    os.setenv("APP_TOKEN", "s3cr3t")
+
+    job = sandbox.new("job") {
+        grant_env("APP_MODE")
+    }
+    defer sandbox.free(job)
+
+    sandbox.enforce(job) callback {
+        show("APP_MODE")
+        show("APP_TOKEN")
+    }
+}</code></pre>
+<pre><code>APP_MODE = production
+APP_TOKEN = (not set)</code></pre>
+<p>&lt;/details&gt;</p>
 <hr>
 <h2 id="6-tools">6. Tools</h2>
 <p><a href="https://github.com/aether-lang-dev/aether/tree/main/examples/06-tooling/01-testing/discount_test.ae">01-testing</a> · <a href="https://github.com/aether-lang-dev/aether/tree/main/examples/06-tooling/02-mutation/mutate.ae">02-mutation</a> · <a href="https://github.com/aether-lang-dev/aether/tree/main/examples/06-tooling/03-project/src/main.ae">03-project</a> · <a href="https://github.com/aether-lang-dev/aether/tree/main/examples/06-tooling/04-lib-path/main.ae">04-lib-path</a> · <a href="https://github.com/aether-lang-dev/aether/tree/main/examples/06-tooling/05-ae-help/broken.ae">05-ae-help</a></p>
 <p><code>std.spec</code> writes tests (<code>describe</code>, <code>it</code>, assertions) and <code>ae test</code> finds and runs them; <code>std.mutation</code> checks that the tests would notice a change to the code. A project is a directory with an <code>aether.toml</code>, its program in <code>src/</code> and its modules in <code>lib/</code>. <code>ae help</code> explains what the compiler found in a script and suggests the fix. <a href="/Docs/testing.html">Testing</a> and <a href="/Docs/formatter.html">the formatter</a> cover the rest of the everyday tools.</p>
+<h3 id="a-test">A test</h3>
+<p>A test file is a program: <code>spec.describe</code> groups cases, <code>spec.it</code> is one case, and <code>spec.run_summary</code> prints the result and gives the exit code <code>ae test</code> reads. Name the file <code>*_test.ae</code> (or <code>test_*.ae</code>) and <code>ae test</code> finds it:</p>
+<pre><code>import std.spec
+
+clamp_percent(p: int) -&gt; int {
+    if p &lt; 0 {
+        return 0
+    }
+    if p &gt; 100 {
+        return 100
+    }
+    return p
+}
+
+main() {
+    fw = spec.init()
+    spec.describe(fw, "clamp_percent") {
+        spec.it("keeps a percent in range") callback {
+            spec.assert_eq(clamp_percent(40), 40, "40")
+        }
+        spec.it("raises a negative one to 0") callback {
+            spec.assert_eq(clamp_percent(-5), 0, "-5")
+        }
+        spec.it("lowers one over 100 to 100") callback {
+            spec.assert_eq(clamp_percent(150), 100, "150")
+        }
+    }
+    return spec.run_summary(fw)
+}</code></pre>
+<pre><code>clamp_percent
+    ✓ keeps a percent in range
+    ✓ raises a negative one to 0
+    ✓ lowers one over 100 to 100
+
+  3 passing</code></pre>
+<p>In a project the code under test is a module the test imports, as in <a href="https://github.com/aether-lang-dev/aether/tree/main/examples/06-tooling/01-testing/discount_test.ae">01-testing</a>.</p>
+<h3 id="common-mistakes">Common mistakes</h3>
+<ul><li><strong>A test that has never failed.</strong> Written beside the code, a test can pass for the wrong reason. Break the code (flip a <code>&lt;</code>, drop a line) and watch the test fail before you trust it; <code>std.mutation</code> does that for you, one change at a time (<a href="https://github.com/aether-lang-dev/aether/tree/main/examples/06-tooling/02-mutation/mutate.ae">02-mutation</a>).</li><li><strong>Testing only the happy path.</strong> Most bugs live in the refusals: the empty input, the number out of range, the missing file. A function that returns an error deserves a test per error.</li><li><strong>Waiting on a full build to see a type error.</strong> <code>ae check file.ae</code> type-checks without compiling the C, and <code>ae help file.ae</code> explains what went wrong and suggests the fix.</li><li><strong>Unformatted code.</strong> <code>ae fmt</code> writes the one layout the project uses; <code>ae fmt --check</code> fails when a file differs, which is how CI runs it.</li></ul>
+<h3 id="exercises">Exercises</h3>
+<p><strong>1. A slug.</strong> Write <code>slug(title)</code> (lower case, commas dropped, spaces as dashes) and test it on <code>"Hello World"</code> and <code>"  Actors, Messages "</code>.</p>
+<p>&lt;details&gt; &lt;summary&gt;An answer&lt;/summary&gt;</p>
+<pre><code>import std.spec
+import std.string
+
+slug(title: string) -&gt; string {
+    lower = string.to_lower(string.trim(title))
+    no_commas = string.replace_all(lower, ",", "")
+    return string.replace_all(no_commas, " ", "-")
+}
+
+main() {
+    fw = spec.init()
+    spec.describe(fw, "slug") {
+        spec.it("lowers and joins with dashes") callback {
+            spec.assert_str_eq(slug("Hello World"), "hello-world", "two words")
+        }
+        spec.it("drops commas and outer spaces") callback {
+            spec.assert_str_eq(slug("  Actors, Messages "), "actors-messages", "a comma")
+        }
+    }
+    return spec.run_summary(fw)
+}</code></pre>
+<pre><code>slug
+    ✓ lowers and joins with dashes
+    ✓ drops commas and outer spaces
+
+  2 passing</code></pre>
+<p>&lt;/details&gt;</p>
+<p><strong>2. The refusals.</strong> Write <code>parse_port(text) -&gt; (int, string)</code> that takes 1 to 65535, and test a good port, one out of range and a word.</p>
+<p>&lt;details&gt; &lt;summary&gt;An answer&lt;/summary&gt;</p>
+<pre><code>import std.spec
+import std.string
+
+parse_port(text: string) -&gt; (int, string) {
+    n, err = string.to_int(text)
+    if err != "" {
+        return 0, "not a number: ${text}"
+    }
+    if n &lt; 1 || n &gt; 65535 {
+        return 0, "out of range: ${n}"
+    }
+    return n, ""
+}
+
+main() {
+    fw = spec.init()
+    spec.describe(fw, "parse_port") {
+        spec.it("reads a port") callback {
+            port, err = parse_port("8080")
+            spec.assert_eq(port, 8080, "the value")
+            spec.assert_str_eq(err, "", "no error")
+        }
+        spec.it("refuses a number out of range") callback {
+            _, err = parse_port("99999")
+            spec.assert_str_eq(err, "out of range: 99999", "the error")
+        }
+        spec.it("refuses a word") callback {
+            _, err = parse_port("http")
+            spec.assert_str_eq(err, "not a number: http", "the error")
+        }
+    }
+    return spec.run_summary(fw)
+}</code></pre>
+<pre><code>parse_port
+    ✓ reads a port
+    ✓ refuses a number out of range
+    ✓ refuses a word
+
+  3 passing</code></pre>
+<p>&lt;/details&gt;</p>
 <hr>
 <h2 id="7-programs">7. Programs</h2>
 <p><a href="https://github.com/aether-lang-dev/aether/tree/main/examples/07-applications/01-word-count/main.ae">01-word-count</a> · <a href="https://github.com/aether-lang-dev/aether/tree/main/examples/07-applications/02-chat-room.ae">02-chat-room</a> · <a href="https://github.com/aether-lang-dev/aether/tree/main/examples/07-applications/03-build-supervisor.ae">03-build-supervisor</a> · <a href="https://github.com/aether-lang-dev/aether/tree/main/examples/07-applications/04-calculator.ae">04-calculator</a></p>
 <p>The last part puts the others together: a word counter (files, sorting, errors), a chat room (actors keeping each other in state), a build supervisor (a process with a deadline and nothing left behind) and a terminal calculator (a builder DSL with closures). Read them for how the pieces fit, then write your own.</p>
+<h3 id="putting-it-together">Putting it together</h3>
+<p>This one uses each chapter so far: strings from the standard library, an actor that keeps state, messages sent in order, and an ask (<code>?</code>) that waits for the actor's answer. Every line is sent before the ask, from the same sender, so the answer counts them all:</p>
+<pre><code>import std.string
+
+message Line {
+    text: string
+}
+
+message Total {}
+
+message Summary {
+    text: string
+}
+
+actor Counter {
+    state lines = 0
+    state words = 0
+
+    receive {
+        Line(text) -&gt; {
+            lines = lines + 1
+            words = words + string.seq_length(string.split_to_seq(string.trim(text), " "))
+        }
+        Total -&gt; {
+            reply Summary { text: "${lines} lines, ${words} words" }
+        }
+    }
+}
+
+main() {
+    counter = spawn(Counter())
+    rest = string.lines("the quick brown fox\njumps over\nthe lazy dog")
+    while string.seq_is_empty(rest) == 0 {
+        counter ! Line { text: string.seq_head(rest) }
+        rest = string.seq_tail(rest)
+    }
+    summary = counter ? Total {}
+    println(summary)
+}</code></pre>
+<pre><code>3 lines, 9 words</code></pre>
+<p><a href="/Docs/build-a-service.html">Build a service</a> goes further, step by step: a project, an HTTP endpoint backed by an actor, tests, a sandbox and a release build.</p>
+<h3 id="common-mistakes">Common mistakes</h3>
+<ul><li><strong>Shared state outside the actors.</strong> A module <code>var</code> written from two actors needs care; state an actor owns needs none. Put what changes in an actor and send it messages.</li><li><strong>Reading a result before it exists.</strong> A send does not wait. Ask (<code>?</code>) when you need the answer, or <code>wait_for_idle()</code> when you need every actor done.</li><li><strong>A long blocking call inside a handler.</strong> An actor handles one message at a time, so a handler that sleeps or waits on the network holds up every message behind it. Give slow work its own actor.</li><li><strong>One big <code>main</code>.</strong> Split by what changes together: a module per concern under <code>lib/</code>, the program in <code>src/main.ae</code>, tests beside them (<a href="https://github.com/aether-lang-dev/aether/tree/main/examples/06-tooling/03-project/src/main.ae">03-project</a>).</li></ul>
+<h3 id="exercises">Exercises</h3>
+<p><strong>1. The longest line.</strong> Change the counter to also report the longest line.</p>
+<p>&lt;details&gt; &lt;summary&gt;An answer&lt;/summary&gt;</p>
+<pre><code>import std.string
+
+message Line {
+    text: string
+}
+
+message Total {}
+
+message Summary {
+    text: string
+}
+
+actor Counter {
+    state lines = 0
+    state longest = ""
+
+    receive {
+        Line(text) -&gt; {
+            lines = lines + 1
+            if string.length(text) &gt; string.length(longest) {
+                longest = text
+            }
+        }
+        Total -&gt; {
+            reply Summary { text: "${lines} lines, the longest is \"${longest}\"" }
+        }
+    }
+}
+
+main() {
+    counter = spawn(Counter())
+    rest = string.lines("the quick brown fox\njumps over\nthe lazy dog")
+    while string.seq_is_empty(rest) == 0 {
+        counter ! Line { text: string.seq_head(rest) }
+        rest = string.seq_tail(rest)
+    }
+    summary = counter ? Total {}
+    println(summary)
+}</code></pre>
+<pre><code>3 lines, the longest is "the quick brown fox"</code></pre>
+<p>&lt;/details&gt;</p>
+<p><strong>2. Two counters.</strong> Give alternate lines to two counters and add up their word counts.</p>
+<p>&lt;details&gt; &lt;summary&gt;An answer&lt;/summary&gt;</p>
+<pre><code>import std.string
+
+message Line {
+    text: string
+}
+
+message Words {}
+
+actor Counter {
+    state words = 0
+
+    receive {
+        Line(text) -&gt; {
+            words = words + string.seq_length(string.split_to_seq(string.trim(text), " "))
+        }
+        Words -&gt; {
+            reply words
+        }
+    }
+}
+
+main() {
+    left = spawn(Counter())
+    right = spawn(Counter())
+    rest = string.lines("the quick brown fox\njumps over\nthe lazy dog\nand runs away")
+    i = 0
+    while string.seq_is_empty(rest) == 0 {
+        line = string.seq_head(rest)
+        if i % 2 == 0 {
+            left ! Line { text: line }
+        } else {
+            right ! Line { text: line }
+        }
+        i = i + 1
+        rest = string.seq_tail(rest)
+    }
+    a = left ? Words {}
+    b = right ? Words {}
+    println("${a} + ${b} = ${a + b} words")
+}</code></pre>
+<pre><code>7 + 5 = 12 words</code></pre>
+<p>&lt;/details&gt;</p>
+<h3 id="after-the-path">After the path</h3>
 <p>The path ends with <a href="https://github.com/aether-lang-dev/aether/blob/main/examples/README.md#8-rosetta-code">Rosetta Code tasks</a>: classic problems (FizzBuzz, the N queens, quicksort, Levenshtein distance) solved in Aether, with their length beside the Go and Python solutions. They are good exercises too: try one before reading its file.</p>
 <h2 id="quick-reference">Quick reference</h2>
 <pre><code>// Values
@@ -1067,7 +1728,7 @@ wait_for_idle()</code></pre>
 <nav class="doc-prevnext" aria-label="Previous and next page"><a class="pn-prev" href="/Docs/getting-started.html"><span class="pn-k">Previous</span><span class="pn-t">Getting Started with Aether</span></a><a class="pn-next" href="/Docs/language-reference.html"><span class="pn-k">Next</span><span class="pn-t">Aether Language Reference</span></a></nav>
       </article>
     </main>
-    <nav class="toc" aria-label="On this page"><div class="toc-h">On this page</div><a href="#1-the-language" class="l2" data-id="1-the-language">1. The language</a><a href="#values-strings-and-control-flow" class="l3" data-id="values-strings-and-control-flow">Values, strings and control flow</a><a href="#functions" class="l3" data-id="functions">Functions</a><a href="#data-structs-enums-sum-types-and-match" class="l3" data-id="data-structs-enums-sum-types-and-match">Data: structs, enums, sum types and match</a><a href="#absence-and-failure" class="l3" data-id="absence-and-failure">Absence and failure</a><a href="#arrays-slices-and-collections" class="l3" data-id="arrays-slices-and-collections">Arrays, slices and collections</a><a href="#functions-as-values-and-modules" class="l3" data-id="functions-as-values-and-modules">Functions as values, and modules</a><a href="#contracts-defer-and-ownership" class="l3" data-id="contracts-defer-and-ownership">Contracts, defer and ownership</a><a href="#common-mistakes" class="l3" data-id="common-mistakes">Common mistakes</a><a href="#exercises" class="l3" data-id="exercises">Exercises</a><a href="#2-actors" class="l2" data-id="2-actors">2. Actors</a><a href="#a-first-actor-its-state-and-asking-it" class="l3" data-id="a-first-actor-its-state-and-asking-it">A first actor, its state, and asking it</a><a href="#actors-that-talk-to-each-other" class="l3" data-id="actors-that-talk-to-each-other">Actors that talk to each other</a><a href="#shapes-of-an-actors-life" class="l3" data-id="shapes-of-an-actors-life">Shapes of an actor's life</a><a href="#when-actors-fail" class="l3" data-id="when-actors-fail">When actors fail</a><a href="#holding-a-producer-back" class="l3" data-id="holding-a-producer-back">Holding a producer back</a><a href="#common-mistakes" class="l3" data-id="common-mistakes">Common mistakes</a><a href="#exercises" class="l3" data-id="exercises">Exercises</a><a href="#3-the-standard-library" class="l2" data-id="3-the-standard-library">3. The standard library</a><a href="#4-c-and-other-languages" class="l2" data-id="4-c-and-other-languages">4. C and other languages</a><a href="#5-containing-code" class="l2" data-id="5-containing-code">5. Containing code</a><a href="#6-tools" class="l2" data-id="6-tools">6. Tools</a><a href="#7-programs" class="l2" data-id="7-programs">7. Programs</a><a href="#quick-reference" class="l2" data-id="quick-reference">Quick reference</a><a href="#where-next" class="l2" data-id="where-next">Where next</a></nav>
+    <nav class="toc" aria-label="On this page"><div class="toc-h">On this page</div><a href="#1-the-language" class="l2" data-id="1-the-language">1. The language</a><a href="#values-strings-and-control-flow" class="l3" data-id="values-strings-and-control-flow">Values, strings and control flow</a><a href="#functions" class="l3" data-id="functions">Functions</a><a href="#data-structs-enums-sum-types-and-match" class="l3" data-id="data-structs-enums-sum-types-and-match">Data: structs, enums, sum types and match</a><a href="#absence-and-failure" class="l3" data-id="absence-and-failure">Absence and failure</a><a href="#arrays-slices-and-collections" class="l3" data-id="arrays-slices-and-collections">Arrays, slices and collections</a><a href="#functions-as-values-and-modules" class="l3" data-id="functions-as-values-and-modules">Functions as values, and modules</a><a href="#contracts-defer-and-ownership" class="l3" data-id="contracts-defer-and-ownership">Contracts, defer and ownership</a><a href="#common-mistakes" class="l3" data-id="common-mistakes">Common mistakes</a><a href="#exercises" class="l3" data-id="exercises">Exercises</a><a href="#2-actors" class="l2" data-id="2-actors">2. Actors</a><a href="#a-first-actor-its-state-and-asking-it" class="l3" data-id="a-first-actor-its-state-and-asking-it">A first actor, its state, and asking it</a><a href="#actors-that-talk-to-each-other" class="l3" data-id="actors-that-talk-to-each-other">Actors that talk to each other</a><a href="#shapes-of-an-actors-life" class="l3" data-id="shapes-of-an-actors-life">Shapes of an actor's life</a><a href="#when-actors-fail" class="l3" data-id="when-actors-fail">When actors fail</a><a href="#holding-a-producer-back" class="l3" data-id="holding-a-producer-back">Holding a producer back</a><a href="#common-mistakes" class="l3" data-id="common-mistakes">Common mistakes</a><a href="#exercises" class="l3" data-id="exercises">Exercises</a><a href="#3-the-standard-library" class="l2" data-id="3-the-standard-library">3. The standard library</a><a href="#files" class="l3" data-id="files">Files</a><a href="#json" class="l3" data-id="json">JSON</a><a href="#serving-and-fetching-http" class="l3" data-id="serving-and-fetching-http">Serving and fetching HTTP</a><a href="#common-mistakes" class="l3" data-id="common-mistakes">Common mistakes</a><a href="#exercises" class="l3" data-id="exercises">Exercises</a><a href="#4-c-and-other-languages" class="l2" data-id="4-c-and-other-languages">4. C and other languages</a><a href="#calling-c" class="l3" data-id="calling-c">Calling C</a><a href="#handing-c-a-function" class="l3" data-id="handing-c-a-function">Handing C a function</a><a href="#common-mistakes" class="l3" data-id="common-mistakes">Common mistakes</a><a href="#exercises" class="l3" data-id="exercises">Exercises</a><a href="#5-containing-code" class="l2" data-id="5-containing-code">5. Containing code</a><a href="#a-sandbox-around-a-block" class="l3" data-id="a-sandbox-around-a-block">A sandbox around a block</a><a href="#names-a-block-cannot-see" class="l3" data-id="names-a-block-cannot-see">Names a block cannot see</a><a href="#common-mistakes" class="l3" data-id="common-mistakes">Common mistakes</a><a href="#exercises" class="l3" data-id="exercises">Exercises</a><a href="#6-tools" class="l2" data-id="6-tools">6. Tools</a><a href="#a-test" class="l3" data-id="a-test">A test</a><a href="#common-mistakes" class="l3" data-id="common-mistakes">Common mistakes</a><a href="#exercises" class="l3" data-id="exercises">Exercises</a><a href="#7-programs" class="l2" data-id="7-programs">7. Programs</a><a href="#putting-it-together" class="l3" data-id="putting-it-together">Putting it together</a><a href="#common-mistakes" class="l3" data-id="common-mistakes">Common mistakes</a><a href="#exercises" class="l3" data-id="exercises">Exercises</a><a href="#after-the-path" class="l3" data-id="after-the-path">After the path</a><a href="#quick-reference" class="l2" data-id="quick-reference">Quick reference</a><a href="#where-next" class="l2" data-id="where-next">Where next</a></nav>
   </div>
 </div>
 <script src="/docs.js" defer></script>
@@ -1076,7 +1737,7 @@ wait_for_idle()</code></pre>
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.959 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.960 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>

@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.959</span>
+      <span class="vtag">v0.960</span>
     </nav>
   </div>
 </header>
@@ -655,10 +655,14 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
 <a href="/Docs/bootstrap-from-source.html">Bootstrapping Aether from source (HEAD)</a>
 <a href="/Docs/release-glibc-portability.html">Release binary portability across glibc versions</a>
 <div class="grp">More</div>
+<a href="/Docs/README.html">Aether documentation</a>
 <a href="/Docs/abi-policy.html">ABI compatibility: what a shipped library promises</a>
 <a href="/Docs/ae-pad.html">ae pad, struct layout and padding</a>
 <a href="/Docs/aether-vs-hcl.html">Aether and HCL</a>
+<a href="/Docs/build-a-service.html">Build a service</a>
+<a href="/Docs/coming-from-go-rust-erlang.html">Coming from Go, Rust or Erlang</a>
 <a href="/Docs/compiled-module-artifacts.html">Compiled module artifacts (.aea)</a>
+<a href="/Docs/compiler-tour.html">A tour of the compiler</a>
 <a href="/Docs/edge-cases.html">Edge cases: what is settled, and what only happens to be true</a>
 <a href="/Docs/emitted-c.html">The C aetherc emits</a>
 <a href="/Docs/glossary.html">Glossary</a>
@@ -715,6 +719,19 @@ ae run</code></pre>
 <pre><code>make ae
 ./build/ae version</code></pre>
 <p>This builds the <code>ae</code> CLI tool in the <code>build/</code> directory. You'll need to use <code>./build/ae</code> instead of just <code>ae</code>.</p>
+<h3 id="building-from-source-on-windows">Building from source on Windows</h3>
+<p>The Aether build is GNU-make based. Use one of the two paths below, <code>nmake</code> from a Visual Studio Developer Prompt <strong>will not work</strong> (the Makefile uses GNU-only syntax that NMAKE can't parse).</p>
+<p><strong>Just running Aether? Skip this section</strong> and use the <a href="https://github.com/aether-lang-dev/aether/releases">release binary</a>, no MSYS2 setup required.</p>
+<p><strong>Building from source, recommended (MSYS2 / MinGW-w64):</strong></p>
+<ol><li>Install <a href="https://www.msys2.org/">MSYS2</a> and open the <strong>MSYS2 MinGW 64-bit</strong> shell (not the bare MSYS shell).</li><li>Install the toolchain: ``<code>bash pacman -S mingw-w64-x86_64-gcc mingw-w64-x86_64-make \ mingw-w64-x86_64-openssl mingw-w64-x86_64-zlib \ mingw-w64-x86_64-ca-certificates pkg-config make bc </code>``</li><li>Clone and build: ``<code>bash git clone https://github.com/aether-lang-dev/aether.git cd aether make ci   # full suite: compiler, ae, stdlib, REPL, C tests, .ae tests, examples </code>``</li></ol>
+<p>For HTTPS to verify certificates on Windows, both TLS stacks (OpenSSL and the pure-Aether client) trust every certificate in the system ROOT store, the one Windows itself uses, together with the first of these bundle files that exists:</p>
+<div class="tw"><table><thead><tr><th>Where</th><th>Bundle</th></tr></thead><tbody><tr><td>The release archive, beside the program</td><td><code>&lt;root&gt;\share\ssl\ca-bundle.crt</code> for <code>&lt;root&gt;\bin\prog.exe</code> (<code>share\ssl\</code> in the program's own directory when it is not in a <code>bin\</code>)</td></tr><tr><td>MSYS2 + <code>mingw-w64-x86_64-ca-certificates</code></td><td><code>C:\msys64\mingw64\etc\ssl\certs\ca-bundle.crt</code>, the UCRT64 one, then <code>etc\ssl\cert.pem</code> in each</td></tr><tr><td>Git for Windows</td><td><code>C:\Program Files\Git\mingw64\etc\ssl\certs\ca-bundle.crt</code></td></tr></tbody></table></div>
+<p>So a program copied to a machine with neither MSYS2 nor Git for Windows still makes HTTPS requests. The bundle joins the store rather than replacing it because Windows adds a root certificate to its store only the first time it needs one, so the store of a machine that has never met a server can lack the root that server chains to.</p>
+<p><code>SSL_CERT_FILE</code> (a PEM bundle) or <code>SSL_CERT_DIR</code> (a directory of PEM files, <code>;</code>-separated) replaces all of that when set, for a corporate CA, a custom bundle or a test CA. It takes the bundle's <strong>native Windows</strong> path:</p>
+<pre><code>export SSL_CERT_FILE=<span class="str">"C:/Program Files/Git/mingw64/etc/ssl/certs/ca-bundle.crt"</span></code></pre>
+<p>An MSYS-style path (<code>/mingw64/...</code>) will not work: a compiled Aether program is a plain Win32 binary and does not inherit MSYS2's virtual mounts. An <code>SSL_CERT_FILE</code> that cannot be read fails every HTTPS request at the handshake, on both stacks, rather than falling back to the store.</p>
+<p>Note also that a source build without OpenSSL has no TLS backend linked at all; such a program must <code>import std.cryptography.tls13_client</code> to get HTTPS. The error message says so if you forget.</p>
+<p><strong>Native MSVC (cl.exe / nmake):</strong> not a supported build path. The MSVC job in CI checks that the public headers parse under <code>cl.exe</code>, and that the C the compiler writes for a set of programs compiles under it (<code>make test-msvc-compat</code> runs the same check locally; that C has no GNU statement expressions, #2765), but the build itself requires GNU make. The MSYS2 MinGW build above is the supported source build on Windows.</p>
 <h3 id="editor-setup">Editor Setup</h3>
 <p>For syntax highlighting and a better development experience:</p>
 <p><strong>VS Code / Cursor:</strong></p>
@@ -767,6 +784,48 @@ target = <span class="str">"native"</span>
 ae add github.com/user/repo@v1.<span class="num">0.0</span>   <span class="com"># a version</span>
 ae add github.com/user/repo@v1.<span class="num">1.0</span> --update   <span class="com"># move a pinned dependency</span></code></pre>
 <p>GitHub, GitLab, Bitbucket, Codeberg and self-hosted forges work the same way. <code>ae add</code> needs no git: it takes the archive the forge serves, pins the hash of its tree in <code>aether.toml</code>, and refuses a later fetch that is not that tree. With a version, it takes the package's release artifact for your platform when the package publishes one. <a href="/Docs/package-fetching.html">Package fetching</a> has the rest: mirrors, release artifacts, and publishing binary packages.</p>
+<h2 id="the-ae-command">The <code>ae</code> command</h2>
+<p><code>ae</code> is the single entry point for everything, like <code>go</code> or <code>cargo</code>:</p>
+<pre><code>ae init &lt;name&gt;           <span class="com"># Create a new project</span>
+ae run [file.ae]         <span class="com"># Compile and run (file or project)</span>
+ae build [file.ae]       <span class="com"># Compile to executable</span>
+ae build --trace f.ae    <span class="com"># ...with message tracing compiled in (docs/message-tracing.md)</span>
+ae check [file.ae]       <span class="com"># Type-check without compiling (skips codegen + link)</span>
+ae fmt [--check] [path]  <span class="com"># Format source (stdin, or .ae files/dirs in place)</span>
+ae fmt --short-names src <span class="com"># Rewrite json.json_free(v) as json.free(v) where both are one function</span>
+ae test [file|dir]...    <span class="com"># Discover and run tests (every file and directory named)</span>
+ae examples [dir]        <span class="com"># Build the example programs (examples/README.md)</span>
+ae add &lt;host/user/repo&gt;  <span class="com"># Add a dependency (any forge; no git, hash-pinned)</span>
+ae repl                  <span class="com"># Start interactive REPL</span>
+ae cache                 <span class="com"># Show build cache info</span>
+ae cache gc              <span class="com"># Trim the cache to its limit (AETHER_CACHE_MAX_MB, default 5120)</span>
+ae cache clear           <span class="com"># Clear the build cache</span>
+ae inspect [file.ae]     <span class="com"># Show what a script declares (imports, capabilities, exports)</span>
+ae bindgen consts &lt;h&gt;    <span class="com"># Import C macro constants from a header as Aether consts</span>
+ae cflags                <span class="com"># Print -I/-L/-laether for embedding in external builds</span>
+ae checksec &lt;binary&gt;     <span class="com"># Report the hardening a built artifact carries</span>
+ae lib-path              <span class="com"># Print the resolved module-search chain</span>
+ae lib-info &lt;library&gt;    <span class="com"># Print the symbol catalog of an --emit=lib library</span>
+ae version               <span class="com"># Show current version</span>
+ae upgrade               <span class="com"># Install the latest release and switch to it</span>
+ae install &lt;v&gt;           <span class="com"># Install a specific release (latest if omitted)</span>
+ae use &lt;v&gt;               <span class="com"># Switch to an installed version</span>
+ae version list          <span class="com"># List all available releases</span>
+ae version installed     <span class="com"># List only the releases installed locally</span>
+ae version gc --keep <span class="num">3</span>   <span class="com"># Prune the store to the newest 3</span>
+ae version dedupe        <span class="com"># Share identical files across versions</span>
+ae help                  <span class="com"># Show all commands</span>
+ae &lt;command&gt; --help      <span class="com"># A command's own options (or -h); runs nothing</span></code></pre>
+<p>In a project directory (with <code>aether.toml</code>), <code>ae run</code> and <code>ae build</code> compile <code>src/main.ae</code> as the program entry point. You can also pass <code>.</code> as the directory: <code>ae run .</code> or <code>ae build .</code>.</p>
+<p><strong>Using Make (alternative):</strong></p>
+<pre><code>make compiler                    <span class="com"># Build compiler only</span>
+make ae                          <span class="com"># Build ae CLI tool</span>
+make test                        <span class="com"># Run runtime C test suite</span>
+make test-ae                     <span class="com"># Run .ae source tests</span>
+make test-all                    <span class="com"># Run all tests</span>
+make examples                    <span class="com"># Build and run every example, checking its output</span>
+make -j8                         <span class="com"># Parallel build</span>
+make help                        <span class="com"># Show all targets</span></code></pre>
 <h2 id="tools-for-when-you-are-stuck">Tools for When You Are Stuck</h2>
 <p><strong><code>ae help &lt;script.ae&gt;</code></strong> turns the compiler's terse findings into suggestions: a misspelt name, a missing import, a YAML-shaped line inside a builder block. <code>--fix</code> applies the safe rewrites after showing the diff, and <code>--json</code> is for CI. It makes no network call and runs nothing (<a href="/Docs/cic-help.html">Config-IS-Code Diagnostics</a>, <a href="https://github.com/aether-lang-dev/aether/tree/main/examples/06-tooling/05-ae-help/broken.ae">an example</a>).</p>
 <p><strong><code>ae repl</code></strong> evaluates as you type. Assignments and constants persist, multi-line blocks continue until their braces close, <code>:show</code> prints the session, <code>:reset</code> clears it and <code>:quit</code> leaves.</p>
@@ -775,8 +834,9 @@ ae&gt; println(x * 2)
 10
 ae&gt; :quit</code></pre>
 <h2 id="learn-aether">Learn Aether</h2>
-<p>Three documents, each with one job:</p>
-<ol><li><strong><a href="https://github.com/aether-lang-dev/aether/blob/main/examples/README.md">The path</a></strong>: the examples in order, from the first program to actors, the standard library, C, the sandbox, the tools and whole programs. Each is one file that teaches one idea and says how to run it. CI builds every one, and runs those that run unattended to check they still print the output written at their end.</li><li><strong><a href="/Docs/tutorial.html">The tutorial</a></strong>: the path told as a story. A chapter per part, saying what each step shows and why it comes there; the first two chapters add the mistakes newcomers make and exercises with answers, and a quick reference of the syntax closes it.</li><li><strong><a href="/Docs/language-reference.html">The language reference</a></strong>: everything, to look up. The <a href="/Docs/glossary.html">glossary</a> defines the words the others use.</li></ol>
+<p>Four documents, each with one job:</p>
+<ol><li><strong><a href="https://github.com/aether-lang-dev/aether/blob/main/examples/README.md">The path</a></strong>: the examples in order, from the first program to actors, the standard library, C, the sandbox, the tools and whole programs. Each is one file that teaches one idea and says how to run it. CI builds every one, and runs those that run unattended to check they still print the output written at their end.</li><li><strong><a href="/Docs/tutorial.html">The tutorial</a></strong>: the path told as a story. A chapter per part, saying what each step shows and why it comes there, with programs CI runs, the mistakes newcomers make and exercises with answers; a quick reference of the syntax closes it.</li><li><strong><a href="/Docs/build-a-service.html">Build a service</a></strong>: one program from an empty directory to a tested, sandboxed release build, step by step.</li><li><strong><a href="/Docs/language-reference.html">The language reference</a></strong>: everything, to look up. The <a href="/Docs/glossary.html">glossary</a> defines the words the others use.</li></ol>
+<p>Coming from another language? <a href="/Docs/coming-from-go-rust-erlang.html">Coming from Go, Rust or Erlang</a> says what carries over. <a href="/Docs/README.html">The documentation map</a> lists every other guide by what it is for.</p>
 <p>Start with the first chapter of the tutorial and its examples, run each one, and change it.</p>
 <h2 id="version-management">Version Management</h2>
 <p>Install, upgrade, and switch between Aether releases without reinstalling:</p>
@@ -844,7 +904,7 @@ make docker-ci-embedded    <span class="com"># ARM Cortex-M4 syntax-check</span>
 <nav class="doc-prevnext" aria-label="Previous and next page"><span></span><a class="pn-next" href="/Docs/tutorial.html"><span class="pn-k">Next</span><span class="pn-t">Learn Aether: the tutorial</span></a></nav>
       </article>
     </main>
-    <nav class="toc" aria-label="On this page"><div class="toc-h">On this page</div><a href="#installation" class="l2" data-id="installation">Installation</a><a href="#quick-install-recommended" class="l3" data-id="quick-install-recommended">Quick Install (recommended)</a><a href="#prerequisites" class="l3" data-id="prerequisites">Prerequisites</a><a href="#development-build-without-installing" class="l3" data-id="development-build-without-installing">Development Build (without installing)</a><a href="#editor-setup" class="l3" data-id="editor-setup">Editor Setup</a><a href="#your-first-aether-program" class="l2" data-id="your-first-aether-program">Your First Aether Program</a><a href="#a-project" class="l2" data-id="a-project">A Project</a><a href="#packages" class="l3" data-id="packages">Packages</a><a href="#tools-for-when-you-are-stuck" class="l2" data-id="tools-for-when-you-are-stuck">Tools for When You Are Stuck</a><a href="#learn-aether" class="l2" data-id="learn-aether">Learn Aether</a><a href="#version-management" class="l2" data-id="version-management">Version Management</a><a href="#reclaiming-disk-space" class="l3" data-id="reclaiming-disk-space">Reclaiming disk space</a><a href="#webassembly-and-embedded-targets" class="l2" data-id="webassembly-and-embedded-targets">WebAssembly and Embedded Targets</a><a href="#esp32-xtensa" class="l3" data-id="esp32-xtensa">ESP32 (Xtensa)</a><a href="#troubleshooting" class="l2" data-id="troubleshooting">Troubleshooting</a><a href="#build-failures" class="l3" data-id="build-failures">Build Failures</a><a href="#quick-tips-when-you-hit-trouble" class="l3" data-id="quick-tips-when-you-hit-trouble">Quick tips when you hit trouble</a><a href="#platform-specific-notes" class="l3" data-id="platform-specific-notes">Platform-Specific Notes</a></nav>
+    <nav class="toc" aria-label="On this page"><div class="toc-h">On this page</div><a href="#installation" class="l2" data-id="installation">Installation</a><a href="#quick-install-recommended" class="l3" data-id="quick-install-recommended">Quick Install (recommended)</a><a href="#prerequisites" class="l3" data-id="prerequisites">Prerequisites</a><a href="#development-build-without-installing" class="l3" data-id="development-build-without-installing">Development Build (without installing)</a><a href="#building-from-source-on-windows" class="l3" data-id="building-from-source-on-windows">Building from source on Windows</a><a href="#editor-setup" class="l3" data-id="editor-setup">Editor Setup</a><a href="#your-first-aether-program" class="l2" data-id="your-first-aether-program">Your First Aether Program</a><a href="#a-project" class="l2" data-id="a-project">A Project</a><a href="#packages" class="l3" data-id="packages">Packages</a><a href="#the-ae-command" class="l2" data-id="the-ae-command">The ae command</a><a href="#tools-for-when-you-are-stuck" class="l2" data-id="tools-for-when-you-are-stuck">Tools for When You Are Stuck</a><a href="#learn-aether" class="l2" data-id="learn-aether">Learn Aether</a><a href="#version-management" class="l2" data-id="version-management">Version Management</a><a href="#reclaiming-disk-space" class="l3" data-id="reclaiming-disk-space">Reclaiming disk space</a><a href="#webassembly-and-embedded-targets" class="l2" data-id="webassembly-and-embedded-targets">WebAssembly and Embedded Targets</a><a href="#esp32-xtensa" class="l3" data-id="esp32-xtensa">ESP32 (Xtensa)</a><a href="#troubleshooting" class="l2" data-id="troubleshooting">Troubleshooting</a><a href="#build-failures" class="l3" data-id="build-failures">Build Failures</a><a href="#quick-tips-when-you-hit-trouble" class="l3" data-id="quick-tips-when-you-hit-trouble">Quick tips when you hit trouble</a><a href="#platform-specific-notes" class="l3" data-id="platform-specific-notes">Platform-Specific Notes</a></nav>
   </div>
 </div>
 <script src="/docs.js" defer></script>
@@ -853,7 +913,7 @@ make docker-ci-embedded    <span class="com"># ARM Cortex-M4 syntax-check</span>
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.959 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.960 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>

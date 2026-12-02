@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.959</span>
+      <span class="vtag">v0.960</span>
     </nav>
   </div>
 </header>
@@ -655,10 +655,14 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
 <a href="/Docs/bootstrap-from-source.html">Bootstrapping Aether from source (HEAD)</a>
 <a href="/Docs/release-glibc-portability.html">Release binary portability across glibc versions</a>
 <div class="grp">More</div>
+<a href="/Docs/README.html">Aether documentation</a>
 <a href="/Docs/abi-policy.html">ABI compatibility: what a shipped library promises</a>
 <a href="/Docs/ae-pad.html">ae pad, struct layout and padding</a>
 <a href="/Docs/aether-vs-hcl.html">Aether and HCL</a>
+<a href="/Docs/build-a-service.html">Build a service</a>
+<a href="/Docs/coming-from-go-rust-erlang.html">Coming from Go, Rust or Erlang</a>
 <a href="/Docs/compiled-module-artifacts.html">Compiled module artifacts (.aea)</a>
+<a href="/Docs/compiler-tour.html">A tour of the compiler</a>
 <a href="/Docs/edge-cases.html">Edge cases: what is settled, and what only happens to be true</a>
 <a href="/Docs/emitted-c.html">The C aetherc emits</a>
 <a href="/Docs/glossary.html">Glossary</a>
@@ -857,7 +861,7 @@ parse_config(text: string) -&gt; Config { ... }   // must touch no fs/net/os
 
 @no_fs
 classify(req: Request) -&gt; int { ... }            // must touch no filesystem</code></pre>
-<ul><li><code>@pure</code> forbids all of fs/net/os; <code>@no_fs</code> / <code>@no_net</code> / <code>@no_os</code> forbid one capability each (stackable: <code>@no_fs @no_net f() {}</code>).</li><li>A whole-program pass walks the call graph from each tagged function. If it reaches a capability-gated stdlib call, <code>file.*</code>/<code>dir.*</code>/<code>path.*</code> (fs), <code>tcp.*</code>/<code>http.*</code> (net), <code>os.*</code> (os), directly or through another function, the compile fails with the offending call path named.</li><li>Composes with <code>--with=</code>: that switch says the <em>program</em> may use fs; an effect tag says <em>this function</em> must not. The two axes are independent.</li><li>A raw <code>extern</code> call is unclassifiable (the compiler can't know a foreign symbol's effects), so it is not flagged, the same boundary the <code>--with=</code> import gate has.</li></ul>
+<ul><li><code>@pure</code> forbids all of fs/net/os; <code>@no_fs</code> / <code>@no_net</code> / <code>@no_os</code> forbid one capability each (stackable: <code>@no_fs @no_net f() {}</code>).</li><li>A whole-program pass walks the call graph from each tagged function. If it reaches a capability-gated stdlib call, <code>file.*</code>/<code>dir.*</code>/<code>path.*</code> (fs), <code>tcp.*</code>/<code>http.*</code> (net), <code>os.*</code> (os), directly or through another function, the compile fails with the offending call path named.</li><li>Composes with <code>--with=</code>: that switch says the <em>program</em> may use fs; an effect tag says <em>this function</em> must not. The two axes are independent.</li><li>A raw <code>extern</code> call is unclassifiable (the compiler can't know a foreign symbol's effects), so it is not flagged, the same boundary the <code>--with=</code> import gate has.</li><li>A call through a value (an <code>fn</code> parameter or local, a closure local, an <code>fn</code> field) is unclassifiable the same way: which function it reaches is decided at run time. It is not followed, whatever the value is named: a <code>@pure</code> function calling its parameter <code>shell</code> does not reach a program function <code>shell</code> (#3900). <code>__pure(f)</code> and <code>--emit=effects</code> follow calls by the same rule.</li></ul>
 <h2 id="pattern-matching">Pattern matching</h2>
 <div class="tw"><table><thead><tr><th>Pattern</th><th>Matches</th><th>Example</th></tr></thead><tbody><tr><td><code>"*"</code></td><td>Anything</td><td><code>grant_tcp("*", 0)</code></td></tr><tr><td><code>"/etc/*"</code></td><td>Prefix match</td><td><code>/etc/hostname</code>, <code>/etc/app/config.yaml</code></td></tr><tr><td><code>"*.example.com"</code></td><td>Suffix match</td><td><code>api.example.com</code>, <code>db.example.com</code></td></tr><tr><td><code>"echo *"</code></td><td>Prefix match</td><td><code>echo hello</code>, <code>echo goodbye</code></td></tr><tr><td><code>"exact.host"</code></td><td>Exact only</td><td>Only <code>exact.host</code></td></tr></tbody></table></div>
 <h3 id="path-resolution-before-fs-match">Path resolution before fs match</h3>
@@ -1374,7 +1378,7 @@ db.credentials.user = admin</code></pre>
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.959 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.960 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>
