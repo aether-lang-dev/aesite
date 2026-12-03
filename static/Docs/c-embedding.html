@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.962</span>
+      <span class="vtag">v0.964</span>
     </nav>
   </div>
 </header>
@@ -891,12 +891,13 @@ AetherActorRef scheduler_actor_ref(ActorBase* actor);   <span class="com">// the
 <span class="com">// from_core: sender's core ID, -1 if unknown</span>
 <span class="kw">void</span> scheduler_send_remote(ActorBase* actor, Message msg, <span class="kw">int</span> from_core);</code></pre>
 <h3 id="configuration-flags">Configuration Flags</h3>
-<pre><code>#define AETHER_FLAG_AUTO_DETECT      (<span class="num">1</span> &lt;&lt; <span class="num">0</span>)  <span class="com">// Detect CPU features</span>
-#define AETHER_FLAG_LOCKFREE_MAILBOX (<span class="num">1</span> &lt;&lt; <span class="num">1</span>)  <span class="com">// Lock-free mailboxes</span>
+<pre><code>#define AETHER_FLAG_AUTO_DETECT      (<span class="num">1</span> &lt;&lt; <span class="num">0</span>)  <span class="com">// Record the CPU features detected</span>
+#define AETHER_FLAG_LOCKFREE_MAILBOX (<span class="num">1</span> &lt;&lt; <span class="num">1</span>)  <span class="com">// Recorded only: no runtime path reads it</span>
 #define AETHER_FLAG_LOCKFREE_POOLS   (<span class="num">1</span> &lt;&lt; <span class="num">2</span>)  <span class="com">// Deprecated: accepted and ignored (#3374)</span>
-#define AETHER_FLAG_ENABLE_SIMD      (<span class="num">1</span> &lt;&lt; <span class="num">3</span>)  <span class="com">// SIMD optimizations</span>
-#define AETHER_FLAG_ENABLE_MWAIT     (<span class="num">1</span> &lt;&lt; <span class="num">4</span>)  <span class="com">// MWAIT for idle</span>
+#define AETHER_FLAG_ENABLE_SIMD      (<span class="num">1</span> &lt;&lt; <span class="num">3</span>)  <span class="com">// Recorded only: no runtime path uses AVX2</span>
+#define AETHER_FLAG_ENABLE_MWAIT     (<span class="num">1</span> &lt;&lt; <span class="num">4</span>)  <span class="com">// Recorded only: no runtime path runs MWAIT</span>
 #define AETHER_FLAG_VERBOSE          (<span class="num">1</span> &lt;&lt; <span class="num">5</span>)  <span class="com">// Print config on init</span></code></pre>
+<p><code>aether_runtime_init</code> records these flags and <code>aether_runtime_get_config</code> reads them back; the scheduler reads none of them (<a href="/Docs/runtime-config.html">Runtime Configuration</a>).</p>
 <h2 id="actor-structure-requirements">Actor Structure Requirements</h2>
 <p>When defining actors in C, follow these rules:</p>
 <pre><code><span class="kw">typedef</span> <span class="kw">struct</span> {
@@ -1028,7 +1029,7 @@ Counter* spawn_Counter(<span class="kw">void</span>);
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.962 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.964 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>

@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.962</span>
+      <span class="vtag">v0.964</span>
     </nav>
   </div>
 </header>
@@ -795,7 +795,7 @@ curl http://<span class="num">127.0</span>.<span class="num">0.1</span>:<span cl
 <ul><li><strong>The handler asks, it does not just send.</strong> A send returns at once, so a list read right after could miss the note. Asking makes the answer part of the response.</li><li><strong>A bad request is answered, not crashed on.</strong> An empty note gets a 400 and a reason.</li><li><strong>The JSON array belongs to the actor.</strong> It is built in the actor's <code>state</code> and only the actor touches it; <code>json.encode</code> gives the handler a string of its own.</li></ul>
 <h2 id="4-a-test">4. A test</h2>
 <p>A test starts the same server on a free port (0), in the background, and calls it. <code>std.spec</code> groups the cases and gives <code>ae test</code> its verdict.</p>
-<p>In the project, the actor and the handlers move to a module, say <code>lib/notes/module.ae</code>, which <code>src/main.ae</code> and <code>tests/notes_test.ae</code> both import; the page keeps them in one file so CI can run it whole. Its types are named qualified (<code>heap.new(notes.App)</code>), except an actor in <code>spawn</code> and a message after <code>!</code> or <code>?</code>, which are named as in their module for now: <code>spawn(Notes())</code>, <code>n ! Add { ... }</code>, <code>n ? ListNotes {}</code> (#3950).</p>
+<p>In the project, the actor and the handlers move to a module, say <code>lib/notes/module.ae</code>, which <code>src/main.ae</code> and <code>tests/notes_test.ae</code> both import; the page keeps them in one file so CI can run it whole. Its types are named qualified (<code>heap.new(notes.App)</code>), its actor and messages too: <code>spawn(notes.Notes())</code>, <code>n ! notes.Add { ... }</code>, <code>n ? notes.ListNotes {}</code>.</p>
 <pre><code>import std.http
 import std.json
 import std.spec
@@ -959,7 +959,7 @@ ae checksec target/main       <span class="com"># the hardening the binary carri
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.962 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.964 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>

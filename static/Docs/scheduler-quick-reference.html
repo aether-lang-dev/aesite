@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.962</span>
+      <span class="vtag">v0.964</span>
     </nav>
   </div>
 </header>
@@ -700,8 +700,7 @@ make stdlib PLATFORM=wasm</code></pre>
 <p>The cooperative scheduler polls actors with active timeouts even when their mailbox is empty. The multicore scheduler keeps each core's armed countdowns in a min-heap of deadlines and fires the due ones on every pass, and a core parks no longer than until the earliest (#3540). A countdown armed by hand, outside the actor's step, is told to its core with <code>scheduler_timeout_armed</code>.</p>
 <hr>
 <h2 id="cooperative-preemption">Cooperative Preemption</h2>
-<p>Opt-in, zero cost when disabled. Two independent levels:</p>
-<p><strong>Scheduler-side</strong> (<code>AETHER_PREEMPT=1</code>): After each <code>actor-&gt;step()</code> call in the drain loop, the scheduler checks elapsed time via <code>aether_now_ns()</code>. If the batch exceeds the threshold (default 1ms, configurable via <code>AETHER_PREEMPT_MS</code>), it breaks out and moves to the next actor. Cost when disabled: zero (branch skipped).</p>
+<p><strong>Scheduler-side</strong>: always on, and bounded by messages, not time. A core steps one actor at most 64 messages in a row, and stops sooner when messages from other cores are waiting to be delivered (both drain loops in <code>multicore_scheduler.c</code>). <code>AETHER_PREEMPT</code> and <code>AETHER_PREEMPT_MS</code> are still read into the runtime's configuration, but nothing has acted on them since the drain loop was rewritten for #3090, which removed the time check they enabled.</p>
 <p><strong>Codegen-side</strong> (<code>aetherc --preempt</code>): Inserts <code>sched_yield()</code> at the top of every <code>while</code> and <code>for</code> loop body. A <code>static int _aether_reductions</code> counter (initialized to 10000) controls frequency, yields only when the counter hits zero. Note this counter is a single file-scope global, not thread-local, so in a multi-threaded actor program it is shared across all threads. Cost when <code>--preempt</code> is not passed: zero (code not generated).</p>
 <hr>
 <h2 id="scheduler-usage">Scheduler Usage</h2>
@@ -773,9 +772,10 @@ _Atomic <span class="kw">uint64_t</span> messages_processed; <span class="com">/
 
 <span class="com">// scheduler_wait() sums across cores</span>
 <span class="kw">while</span> (total_sent != total_processed) {
-    <span class="com">// spin-wait</span>
+    <span class="com">// asleep until a thread that handled messages runs out of work (#3966)</span>
 }</code></pre>
-<p>Messages sent from the main thread, or handled on a thread that is no core'"'"'s, use separate atomic counters. These paths are infrequent.</p>
+<p>While messages are pending the wait sleeps, on the same kind of word a parked core sleeps on (<code>futex</code>, <code>WaitOnAddress</code>, <code>__ulock_wait</code>), and costs no CPU; it is woken to count again by a core that has handled messages and then found nothing to do for a few passes, or by an actor's own thread as it goes idle.</p>
+<p>Messages sent from the main thread, or handled on a thread that is no core's, use separate atomic counters. These paths are infrequent.</p>
 <h2 id="core-assignment-and-migration">Core Assignment and Migration</h2>
 <p>Actors are assigned to cores at spawn time using locality-aware placement: the runtime places each actor on the caller's core so that parent-child messaging stays local. Actors spawned from the main thread default to core 0, keeping all top-level actors co-located for efficient intra-group messaging. Actors spawned from within actor handlers (on scheduler threads) inherit the parent's core.</p>
 <p>During operation, cross-core senders set a <code>migrate_to</code> hint on the target actor. The owning scheduler checks migration hints after processing messages in the coalesce buffer and migrates the actor to the sender's core. This co-locates communicating actors regardless of their initial placement.</p>
@@ -794,7 +794,7 @@ _Atomic <span class="kw">uint64_t</span> messages_processed; <span class="com">/
 <ul><li>Verify every actor struct starts with <code>ActorBase</code>'s fields: expand <code>AETHER_ACTOR_BASE_FIELDS</code> first (or put an <code>ActorBase</code> member first) rather than copying the list, which drifts as fields are added. In order, they are <code>active</code>, <code>id</code>, <code>mailbox</code>, <code>step</code>, <code>step_payload</code>, <code>reply_slot</code>, <code>timer_slot</code>, <code>step_type</code>, <code>step_lock</code>, <code>step_inline</code>, <code>exit_flags</code>, <code>ready_queued</code>, <code>scheduler_owned</code>, <code>dead</code>, <code>mailbox_bound</code>, <code>assigned_core</code>, <code>auto_process</code>, <code>inflight</code>, <code>migrate_to</code>, <code>mailbox_pending</code>, <code>full_drops</code>, <code>thread_parked</code>, <code>incarnation</code>, <code>inbox</code>, <code>death_watch</code>, <code>thread</code>, <code>timeout_ns</code>, <code>last_activity_ns</code>, <code>alloc_size</code>, <code>destroy_state</code>, <code>release_message</code>, <code>spsc_queue</code>.</li><li>Initialize <code>migrate_to = -1</code> after actor creation</li><li>Use <code>scheduler_send_remote</code> instead of direct mailbox writes for cross-core messages</li><li>Call <code>scheduler_shutdown()</code> before process exit (waits for quiescence, stops and joins threads)</li></ul>
 <h2 id="files-reference">Files Reference</h2>
 <h3 id="headers">Headers</h3>
-<ul><li><code>runtime/actors/actor_state_machine.h</code> - Message struct, mailbox</li><li><code>runtime/scheduler/multicore_scheduler.h</code> - Scheduler API, ActorBase, spinlock</li><li><code>runtime/scheduler/lockfree_queue.h</code> - Cross-core message queue</li><li><code>runtime/actors/aether_spsc_queue.h</code> - Same-core SPSC queue</li><li><code>runtime/actors/aether_adaptive_batch.h</code> - Adaptive batch sizing</li></ul>
+<ul><li><code>runtime/actors/actor_state_machine.h</code> - Message struct, mailbox</li><li><code>runtime/scheduler/multicore_scheduler.h</code> - Scheduler API, ActorBase, spinlock</li><li><code>runtime/scheduler/lockfree_queue.h</code> - Cross-core message queue</li><li><code>runtime/actors/aether_spsc_queue.h</code> - SPSC ring the scheduler has not used since #3292 (<code>ActorBase.spsc_queue</code> stays NULL, kept for the layout)</li><li><code>runtime/actors/aether_adaptive_batch.h</code> - Adaptive batch sizing</li></ul>
 <h3 id="implementation">Implementation</h3>
 <ul><li><code>runtime/scheduler/multicore_scheduler.c</code> - Multi-core scheduler: coalescing, migration, work stealing</li><li><code>runtime/scheduler/aether_scheduler_coop.c</code> - Cooperative single-threaded scheduler (WASM, embedded)</li><li><code>runtime/config/aether_optimization_config.h</code> - Platform detection (Tier 0 <code>AETHER_HAS_*</code> flags)</li><li><code>runtime/actors/aether_send_message.c</code> - Message sending, payload copies</li><li><code>runtime/actors/aether_actor_thread.c</code> - Actor-owned thread loop</li><li><code>runtime/utils/aether_thread.h</code> - Portable thread primitives (POSIX/Win32/no-op stubs)</li><li><code>runtime/aether_numa.c</code> - NUMA topology detection and allocation</li></ul>
 <h3 id="tests">Tests</h3>
@@ -811,7 +811,7 @@ _Atomic <span class="kw">uint64_t</span> messages_processed; <span class="com">/
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.962 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.964 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>

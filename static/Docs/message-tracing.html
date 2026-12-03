@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.962</span>
+      <span class="vtag">v0.964</span>
     </nav>
   </div>
 </header>
@@ -693,8 +693,8 @@ AETHER_TRACE=trace.jsonl ./myprog</code></pre>
 <p>A traced binary still writes nothing until <code>AETHER_TRACE</code> names an output file. That keeps a traced build usable for ordinary runs while you are iterating.</p>
 <div class="tw"><table><thead><tr><th>Variable</th><th>Meaning</th></tr></thead><tbody><tr><td><code>AETHER_TRACE=&lt;path&gt;</code></td><td>Write the trace to <code>&lt;path&gt;</code>. Unset means record nothing.</td></tr></tbody></table></div>
 <h2 id="events">Events</h2>
-<div class="tw"><table><thead><tr><th>Event</th><th>Meaning</th></tr></thead><tbody><tr><td><code>send_local</code></td><td><code>scheduler_send_local</code> entered, the same-core path</td></tr><tr><td><code>send_remote</code></td><td><code>scheduler_send_remote</code> entered, the cross-core path</td></tr><tr><td><code>spsc_enqueue</code></td><td>delivered through an <code>auto_process</code> actor's SPSC queue</td></tr><tr><td><code>mailbox_send</code></td><td>delivered through the actor's mailbox</td></tr><tr><td><code>receive</code></td><td>dequeued for processing</td></tr><tr><td><code>step_begin</code> / <code>step_end</code></td><td>the actor's <code>step()</code> ran</td></tr><tr><td><code>drop_dead</code></td><td>dropped because the recipient was already dead</td></tr></tbody></table></div>
-<p>The queue choices are separate events rather than a flag on one "sent" event, because "which path did this actually take" is usually the question a trace is opened to answer. A message that went through the SPSC queue and one that went through the mailbox are exactly the two cases whose difference matters.</p>
+<div class="tw"><table><thead><tr><th>Event</th><th>Meaning</th></tr></thead><tbody><tr><td><code>send_local</code></td><td><code>scheduler_send_local</code> entered, the same-core path</td></tr><tr><td><code>send_remote</code></td><td><code>scheduler_send_remote</code> entered, the cross-core path</td></tr><tr><td><code>spsc_enqueue</code></td><td>delivered to the inbox of an actor with a thread of its own (<code>auto_process</code>), by <code>scheduler_actor_thread_deliver</code>. The name is from the per-actor SPSC queue this path used until #3292</td></tr><tr><td><code>mailbox_send</code></td><td>delivered through the actor's mailbox</td></tr><tr><td><code>receive</code></td><td>dequeued for processing</td></tr><tr><td><code>step_begin</code> / <code>step_end</code></td><td>the actor's <code>step()</code> ran</td></tr><tr><td><code>drop_dead</code></td><td>dropped because the recipient was already dead</td></tr></tbody></table></div>
+<p>The queue choices are separate events rather than a flag on one "sent" event, because "which path did this actually take" is usually the question a trace is opened to answer. A message delivered to an actor thread's inbox and one delivered to a mailbox are exactly the two cases whose difference matters.</p>
 <p>Each event carries the timestamp, the core (<code>-1</code> is the main thread), the actor id, and the message id with its name.</p>
 <h2 id="where-names-come-from">Where names come from</h2>
 <p>The runtime only ever sees a message as an integer: the id the message registry assigned. The compiler knows the names, so it emits an id-to-name table into the generated C and registers it at startup. Without that a trace reads as bare ordinals, which is not much better than no trace.</p>
@@ -728,7 +728,7 @@ jq -c <span class="str">'select(.summary)'</span> trace.jsonl</code></pre>
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.962 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.964 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>
