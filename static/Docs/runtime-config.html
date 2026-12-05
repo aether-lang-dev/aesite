@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.965</span>
+      <span class="vtag">v0.967</span>
     </nav>
   </div>
 </header>
@@ -632,7 +632,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
 <a href="/Docs/mutation-testing.html">Mutation testing: std.mutation</a>
 <a href="/Docs/differential-testing.html">Differential testing across lowering paths</a>
 <div class="grp">Performance</div>
-<a href="/Docs/performance-benchmarks.html">Aether Performance Benchmarks</a>
+<a href="/Docs/performance-benchmarks.html">Performance benchmarks</a>
 <a href="/Docs/profiling-guide.html">Aether Runtime Profiling Guide</a>
 <a href="/Docs/allocators.html">Allocators</a>
 <div class="grp">Design & RFCs</div>
@@ -736,7 +736,7 @@ aether_runtime_shutdown();</code></pre>
 <p>Every send takes this path, whatever the number of actors (#3112). A same-core send goes straight into the mailbox unless a message of the actor is still in the queues or its overflow, which it then goes behind (<a href="https://github.com/aether-lang-dev/aether/tree/main/runtime/scheduler/multicore_scheduler.c"><code>runtime/scheduler/multicore_scheduler.c</code></a>).</p>
 <hr>
 <h2 id="environment-variables">Environment Variables</h2>
-<div class="tw"><table><thead><tr><th>Variable</th><th>Effect</th></tr></thead><tbody><tr><td><code>AETHER_SINGLE_CORE</code></td><td>Every actor spawned without a <code>core:</code> of its own is placed on core 0. Work stealing can still move one later</td></tr><tr><td><code>AETHER_VERBOSE</code></td><td>Print the runtime configuration once, when the scheduler starts (a program compiled with <code>-DAETHER_VERBOSE</code> prints it too, once)</td></tr><tr><td><code>AETHER_PREEMPT</code>, <code>AETHER_PREEMPT_MS</code></td><td>Read into the configuration; nothing has acted on them since #3090 removed the drain loop's time check. A core steps one actor at most 64 messages in a row whatever they say (<a href="/Docs/actor-concurrency.html#cooperative-preemption">Cooperative Preemption</a>)</td></tr><tr><td><code>BENCHMARK_MESSAGES</code></td><td>The message count of the programs in <code>benchmarks/cross-language</code></td></tr></tbody></table></div>
+<div class="tw"><table><thead><tr><th>Variable</th><th>Effect</th></tr></thead><tbody><tr><td><code>AETHER_SINGLE_CORE</code></td><td>Every actor spawned without a <code>core:</code> of its own is placed on core 0. Work stealing can still move one later</td></tr><tr><td><code>AETHER_VERBOSE</code></td><td>Print the runtime configuration once, when the scheduler starts (a program compiled with <code>-DAETHER_VERBOSE</code> prints it too, once)</td></tr><tr><td><code>AETHER_PREEMPT</code>, <code>AETHER_PREEMPT_MS</code></td><td>Read into the configuration; nothing has acted on them since #3090 removed the drain loop's time check. The bounds on how long a core steps one actor count messages, whatever they say (<a href="/Docs/actor-concurrency.html#cooperative-preemption">Cooperative Preemption</a>)</td></tr><tr><td><code>BENCHMARK_MESSAGES</code></td><td>The message count of the programs in <code>benchmarks/cross-language</code></td></tr></tbody></table></div>
 <hr>
 <h2 id="platforms">Platforms</h2>
 <p>With threads, the scheduler starts one core thread per CPU the process may use (its affinity mask and any cgroup CPU quota, #3106), at most 16 (<code>cpu_recommend_cores()</code>).</p>
@@ -768,7 +768,7 @@ AETHER_VERBOSE=<span class="num">1</span> ./program   <span class="com"># a prog
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.965 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.967 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>

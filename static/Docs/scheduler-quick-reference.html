@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.965</span>
+      <span class="vtag">v0.967</span>
     </nav>
   </div>
 </header>
@@ -632,7 +632,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
 <a href="/Docs/mutation-testing.html">Mutation testing: std.mutation</a>
 <a href="/Docs/differential-testing.html">Differential testing across lowering paths</a>
 <div class="grp">Performance</div>
-<a href="/Docs/performance-benchmarks.html">Aether Performance Benchmarks</a>
+<a href="/Docs/performance-benchmarks.html">Performance benchmarks</a>
 <a href="/Docs/profiling-guide.html">Aether Runtime Profiling Guide</a>
 <a href="/Docs/allocators.html">Allocators</a>
 <div class="grp">Design & RFCs</div>
@@ -700,7 +700,7 @@ make stdlib PLATFORM=wasm</code></pre>
 <p>The cooperative scheduler polls actors with active timeouts even when their mailbox is empty. The multicore scheduler keeps each core's armed countdowns in a min-heap of deadlines and fires the due ones on every pass, and a core parks no longer than until the earliest (#3540). A countdown armed by hand, outside the actor's step, is told to its core with <code>scheduler_timeout_armed</code>.</p>
 <hr>
 <h2 id="cooperative-preemption">Cooperative Preemption</h2>
-<p><strong>Scheduler-side</strong>: always on, and bounded by messages, not time. A core steps one actor at most 64 messages in a row, and stops sooner when messages from other cores are waiting to be delivered (both drain loops in <code>multicore_scheduler.c</code>). <code>AETHER_PREEMPT</code> and <code>AETHER_PREEMPT_MS</code> are still read into the runtime's configuration, but nothing has acted on them since the drain loop was rewritten for #3090, which removed the time check they enabled.</p>
+<p><strong>Scheduler-side</strong>: always on, and bounded by messages, not time. After a delivery, a core steps one actor at most 64 messages in a row, and stops sooner when messages from other cores are waiting to be delivered (<code>delivered_run</code> and <code>ready_look</code> in <code>multicore_scheduler.c</code>). While a core delivers a run of one actor's messages (up to 512 from one pass), it steps the actor each time its mailbox fills (<code>make_room</code>), under neither bound, so that run is handled in order before the core goes on. <code>AETHER_PREEMPT</code> and <code>AETHER_PREEMPT_MS</code> are still read into the runtime's configuration, but nothing has acted on them since the drain loop was rewritten for #3090, which removed the time check they enabled.</p>
 <p><strong>Codegen-side</strong> (<code>aetherc --preempt</code>): Inserts <code>sched_yield()</code> at the top of every <code>while</code> and <code>for</code> loop body. A <code>static int _aether_reductions</code> counter (initialized to 10000) controls frequency, yields only when the counter hits zero. Note this counter is a single file-scope global, not thread-local, so in a multi-threaded actor program it is shared across all threads. Cost when <code>--preempt</code> is not passed: zero (code not generated).</p>
 <hr>
 <h2 id="scheduler-usage">Scheduler Usage</h2>
@@ -811,7 +811,7 @@ _Atomic <span class="kw">uint64_t</span> messages_processed; <span class="com">/
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.965 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.967 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>
