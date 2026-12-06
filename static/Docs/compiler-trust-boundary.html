@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.970</span>
+      <span class="vtag">v0.971</span>
     </nav>
   </div>
 </header>
@@ -699,7 +699,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
 <p>There is no fourth kind, and there must never be one that is fetched transparently. An <code>import</code> is a pointer into the local filesystem, period. The lcamtuf post's core horror, <code>#include &lt;https://...&gt;</code> looking local, is structurally impossible in Aether because the import grammar has no URL production and the resolver has no network code path.</p>
 <p>If a future need for remote packages arises, it belongs to <code>aeb</code>, not to <code>import</code> (see below). It must never be reachable by writing an <code>import</code> statement.</p>
 <h3 id="3-if-remote-packages-ever-exist-fetch-is-a-separate-audited-pinned-step">3. If remote packages ever exist, fetch is a separate, audited, pinned step</h3>
-<p><code>aeb</code> (the external multi-package build system, github.com/aether-lang-dev/aeb) reads <code>share/aether/MANIFEST</code> to discover link-suitable runtime/stdlib <code>.c</code> files; <a href="/Docs/install-layout.html">install-layout.md</a> documents the MANIFEST contract it consumes. Today it operates entirely on the local install tree.</p>
+<p><code>aeb</code> (the external polyglot build system, github.com/aether-lang-dev/aeb) links the installed <code>libaether.a</code> like any other Aether program. Today it operates entirely on the local install tree.</p>
 <p>Should <code>aeb</code> ever grow remote package fetch, the lcamtuf post is the cautionary tale for <em>how not to do it</em>. The non-negotiable constraints:</p>
 <ul><li><strong>Fetch is a distinct command</strong>, not a side effect of build. <code>aeb fetch</code> is separate from <code>aeb build</code>. A build never reaches the network.</li><li><strong>Pinned by content hash.</strong> A lockfile records the exact hash of every fetched artifact. A build verifies hashes against the lockfile and fails on mismatch. The build's inputs are reproducible and auditable.</li><li><strong>Fetched code is contrib-vendored, then reviewed.</strong> A fetched package lands as files on disk that a human (or CI) can diff before it is ever compiled, not streamed straight into the compiler.</li><li><strong>Fetch runs without compiler authority.</strong> The thing that touches the network is not the thing that generates code.</li></ul>
 <p>The principle: <strong>transparent or build-time-implicit remote resolution is permanently off the table.</strong> Provenance must always be visible, pinned, and separable from the build.</p>
@@ -708,7 +708,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
 <h2 id="invariants-to-not-break">Invariants to not break</h2>
 <ul><li><code>import</code> resolves only to local filesystem targets (stdlib, contrib, local modules). No URL production in the grammar. No network code path in the resolver. Ever.</li><li>A <code>build</code> never touches the network. If remote fetch exists, it is a separate command (<code>aeb fetch</code>), gated by a lockfile of content hashes.</li><li>The <code>--sandboxed-build</code> grant list has no <code>net</code> entry and no filesystem wildcard. Adding a network grant or a <code>--fetch-during-build</code> backdoor is the lcamtuf vulnerability, re-introduced.</li><li>Fetched third-party code is vendored to disk and reviewable <em>before</em> it reaches the compiler, never streamed into <code>aetherc</code> directly.</li></ul>
 <h2 id="references">References</h2>
-<ul><li>lcamtuf, "A breakthrough in C/C++ dependency management", <em>lcamtuf's thing</em>, 2026-04-26, the satirical post that frames the threat model (the "feature" is the vulnerability)</li><li><a href="/Docs/containment-sandbox.html">containment-sandbox.md</a>, the runtime sandbox this mirrors at the toolchain layer</li><li><a href="/Docs/emit-lib.html">emit-lib.md</a>, <code>--emit=lib</code> capability-emptiness, the same deny-by-default reflex</li><li><a href="/Docs/install-layout.html">install-layout.md</a>, the MANIFEST contract that <code>aeb</code> consumes and that any remote-fetch design must respect</li><li><a href="/Docs/module-system-design.html">module-system-design.md</a>, import resolution; the three (and only three) kinds of import target</li></ul>
+<ul><li>lcamtuf, "A breakthrough in C/C++ dependency management", <em>lcamtuf's thing</em>, 2026-04-26, the satirical post that frames the threat model (the "feature" is the vulnerability)</li><li><a href="/Docs/containment-sandbox.html">containment-sandbox.md</a>, the runtime sandbox this mirrors at the toolchain layer</li><li><a href="/Docs/emit-lib.html">emit-lib.md</a>, <code>--emit=lib</code> capability-emptiness, the same deny-by-default reflex</li><li><a href="/Docs/install-layout.html">install-layout.md</a>, the install tree and its MANIFEST contract, which any remote-fetch design must respect</li><li><a href="/Docs/module-system-design.html">module-system-design.md</a>, import resolution; the three (and only three) kinds of import target</li></ul>
 <nav class="doc-prevnext" aria-label="Previous and next page"><a class="pn-prev" href="/Docs/error-unification.html"><span class="pn-k">Previous</span><span class="pn-t">Unifying T? and (value, err), costed design</span></a><a class="pn-next" href="/Docs/json-parser-design.html"><span class="pn-k">Next</span><span class="pn-t">std.json Design Notes</span></a></nav>
       </article>
     </main>
@@ -721,7 +721,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.970 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.971 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>
