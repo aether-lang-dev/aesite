@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.972</span>
+      <span class="vtag">v0.973</span>
     </nav>
   </div>
 </header>
@@ -987,7 +987,7 @@ main() {
 <p>All numeric literal formats work with bitwise operators and in any expression context.</p>
 <p>A <code>.</code> after a number's digits is its decimal point when a digit follows it, or a letter that goes on with the number: an exponent (<code>1.e5</code>) or a duration unit (<code>5.s</code>, <code>2.ms</code>). Before any other letter it is a method call on the number: <code>5.helper()</code> is <code>helper(5)</code>, as <code>(5).helper()</code> is, in an expression and inside an interpolation alike (#3905).</p>
 <h3 id="string-literals">String Literals</h3>
-<p>A string literal is double-quoted. Its escapes are decoded once, in a plain literal and in the text of an interpolated one alike: <code>\n</code>, <code>\t</code>, <code>\r</code>, <code>\\</code>, <code>\"</code>, <code>\xN</code> / <code>\xNN</code> (one or two hex digits), <code>\N</code> to <code>\NNN</code> (octal), and any other <code>\c</code> is the character <code>c</code>.</p>
+<p>A string literal is double-quoted. Its escapes are decoded once, in a plain literal and in the text of an interpolated one alike: <code>\n</code>, <code>\t</code>, <code>\r</code>, <code>\\</code>, <code>\"</code>, <code>\xN</code> / <code>\xNN</code> (one or two hex digits), <code>\N</code> to <code>\NNN</code> (octal), <code>\uXXXX</code> (exactly four hex digits) and <code>\u{X}</code> to <code>\u{XXXXXX}</code> (one to six), each the code point's UTF-8 bytes (<code>"\u25a6"</code> is the three bytes of ▦, <code>"\u{1F600}"</code> four), and any other <code>\c</code> is the character <code>c</code>. A <code>\u</code> with another shape, a surrogate (U+D800 to U+DFFF) or a value past U+10FFFF is a compile error.</p>
 <p>Every literal is emitted as a static, pinned <code>AetherString</code> that carries its length: its count never changes, it is never freed, <code>string.free</code> on it is a no-op, and taking it (a store, an argument, a return) is the literal itself, with no count operation. A literal may hold a NUL byte (<code>"a\0b"</code>, <code>"a\x00b"</code>, <code>"a\0b ${n}"</code>), and it keeps every byte: <code>string.length("a\0b")</code> is 3, <code>==</code> compares all of its bytes, and it is a whole key in a map or set, a whole value for <code>std.json</code> and <code>std.fs</code>, and a whole operand of <code>string.concat</code>, in a <code>match</code> arm and in a function-clause pattern, as a string built at run time is.</p>
 <p>A <code>${...}</code> in a string literal holds one expression; anything after it inside the braces is a compile error that names it (<code>"${a b}"</code> is refused at <code>b</code>, #3905).</p>
 <p>One boundary keeps the C view: a C extern whose parameter is <code>string</code> receives the literal's bytes up to the first NUL, since that is all a <code>const char*</code> can carry; a parameter declared <code>@aether string</code> receives the whole string. <code>print</code> and <code>println</code> write all of the literal's bytes.</p>
@@ -3791,7 +3791,7 @@ process_file(path: string) {
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.972 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.973 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>
