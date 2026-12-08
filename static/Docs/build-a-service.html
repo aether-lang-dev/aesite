@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.974</span>
+      <span class="vtag">v0.975</span>
     </nav>
   </div>
 </header>
@@ -683,7 +683,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
 <pre><code>ae init notes
 cd notes
 ae run</code></pre>
-<p><code>ae init</code> makes <code>aether.toml</code> (the package: its name, version and dependencies), <code>src/main.ae</code> (the program), <code>tests/</code> and a <code>.gitignore</code>. <code>ae run</code> in the directory builds <code>src/main.ae</code> and runs it:</p>
+<p><code>ae init</code> makes <code>aether.toml</code> (the package: its name, version and dependencies), <code>src/main.ae</code> (the program), <code>tests/</code>, a <code>README.md</code> and a <code>.gitignore</code>. <code>ae run</code> in the directory builds <code>src/main.ae</code> and runs it:</p>
 <pre><code>Hello from notes!</code></pre>
 <h2 id="2-an-endpoint">2. An endpoint</h2>
 <p>Put this in <code>src/main.ae</code>. A handler takes the request and fills the response; <code>server_get</code> routes a path to it; <code>server_start</code> serves until the process is stopped:</p>
@@ -700,7 +700,6 @@ main() {
     <span class="kw">defer</span> http.server_free(server)
     http.server_set_host(server, <span class="str">"127.0.0.1"</span>) <span class="com">// this machine only</span>
     http.server_get(server, <span class="str">"/health"</span>, health, <span class="kw">null</span>)
-    println(<span class="str">"listening on http://127.0.0.1:8080"</span>)
     err = http.server_start(server)
     <span class="kw">if</span> err != <span class="str">""</span> {
         println(<span class="str">"cannot serve: ${err}"</span>)
@@ -708,7 +707,9 @@ main() {
     }
 }</code></pre>
 <pre><code>ae run &amp;
-curl http://<span class="num">127.0</span>.<span class="num">0.1</span>:<span class="num">8080</span>/health     <span class="com"># ok</span></code></pre>
+curl http://<span class="num">127.0</span>.<span class="num">0.1</span>:<span class="num">8080</span>/health     <span class="com"># ok</span>
+kill %<span class="num">1</span>                               <span class="com"># stops the server</span></code></pre>
+<p>The server prints <code>Server running at http://127.0.0.1:8080</code> when it is ready. In PowerShell, run <code>ae run</code> in one window and <code>curl.exe</code> in another (PowerShell 5.1's <code>curl</code> is <code>Invoke-WebRequest</code>), and stop the server with Ctrl+C.</p>
 <p><code>server_set_host</code> keeps the service on this machine. Leave it out, and the server listens on every interface, which a service exposed on purpose wants and a development copy does not.</p>
 <h2 id="3-state-in-an-actor">3. State in an actor</h2>
 <p>The notes live in an actor. It handles one message at a time, so two requests that add a note at once cannot lose one, and no lock is written. A handler reaches the actor through <code>ud</code>, the per-route pointer each route passes back to its handler (<a href="/Docs/http-handler-context.html">handler context</a>), and asks it with <code>?</code>, so the response waits for the actor's answer:</p>
@@ -779,7 +780,6 @@ main() {
     http.server_set_host(server, <span class="str">"127.0.0.1"</span>) <span class="com">// this machine only</span>
     http.server_post(server, <span class="str">"/notes"</span>, add_note, app)
     http.server_get(server, <span class="str">"/notes"</span>, list_notes, app)
-    println(<span class="str">"listening on http://127.0.0.1:8080"</span>)
     err = http.server_start(server)
     <span class="kw">if</span> err != <span class="str">""</span> {
         println(<span class="str">"cannot serve: ${err}"</span>)
@@ -790,7 +790,8 @@ main() {
 curl -X POST --data <span class="str">"buy milk"</span> http://<span class="num">127.0</span>.<span class="num">0.1</span>:<span class="num">8080</span>/notes       <span class="com"># note 1</span>
 curl -X POST --data <span class="str">"call the bank"</span> http://<span class="num">127.0</span>.<span class="num">0.1</span>:<span class="num">8080</span>/notes  <span class="com"># note 2</span>
 curl -i -X POST --data <span class="str">"  "</span> http://<span class="num">127.0</span>.<span class="num">0.1</span>:<span class="num">8080</span>/notes          <span class="com"># HTTP/1.1 400 Bad Request</span>
-curl http://<span class="num">127.0</span>.<span class="num">0.1</span>:<span class="num">8080</span>/notes                                 <span class="com"># ["buy milk","call the bank"]</span></code></pre>
+curl http://<span class="num">127.0</span>.<span class="num">0.1</span>:<span class="num">8080</span>/notes                                 <span class="com"># ["buy milk","call the bank"]</span>
+kill %<span class="num">1</span></code></pre>
 <p>Three choices in it are worth keeping:</p>
 <ul><li><strong>The handler asks, it does not just send.</strong> A send returns at once, so a list read right after could miss the note. Asking makes the answer part of the response.</li><li><strong>A bad request is answered, not crashed on.</strong> An empty note gets a 400 and a reason.</li><li><strong>The JSON array belongs to the actor.</strong> It is built in the actor's <code>state</code> and only the actor touches it; <code>json.encode</code> gives the handler a string of its own.</li></ul>
 <h2 id="4-a-test">4. A test</h2>
@@ -944,7 +945,7 @@ saved: ["buy milk"]</code></pre>
 <h2 id="6-a-release-build">6. A release build</h2>
 <pre><code>ae build                      <span class="com"># builds src/main.ae, optimised, into target/main</span>
 ae checksec target/main       <span class="com"># the hardening the binary carries</span></code></pre>
-<p><code>ae build</code> compiles at <code>-O2</code>. <code>ae checksec</code> reports what the binary has: position independence, a non-executable stack, stack canaries, <code>_FORTIFY_SOURCE</code> and, on Linux, RELRO. The binary runs without Aether installed: the runtime and the standard library are linked into it.</p>
+<p>On Windows the binary is <code>target\main.exe</code>. <code>ae build</code> compiles at <code>-O2</code>, with <code>-fstack-protector-strong</code> and <code>-D_FORTIFY_SOURCE=2</code>. <code>ae checksec</code> reads what the binary has: position independence, a non-executable stack, stack canaries, fortified libc calls and, on Linux, RELRO. A canary or a fortified call appears only where a function has a buffer to protect, and the prebuilt runtime is compiled without either (<code>make HARDEN=1</code> adds them to a runtime built from source), so a small program can read "no" for both. The binary runs without Aether installed: the runtime and the standard library are linked into it.</p>
 <h2 id="7-where-next">7. Where next</h2>
 <ul><li><a href="/Docs/http-server.html">HTTP server</a>: TLS, HTTP/2, middleware, health probes, metrics, and the server's limits.</li><li><a href="/Docs/actor-concurrency.html">Actor concurrency</a>: supervision, timeouts, and how the scheduler places actors.</li><li><a href="/Docs/testing.html">Testing</a>: fluent assertions, test doubles, TAP and JUnit reports.</li><li><a href="/Docs/config-is-code.html">Config IS code</a>: giving the service a typed, sandboxable configuration file written in Aether.</li></ul>
 <nav class="doc-prevnext" aria-label="Previous and next page"><a class="pn-prev" href="/Docs/aether-vs-hcl.html"><span class="pn-k">Previous</span><span class="pn-t">Aether and HCL</span></a><a class="pn-next" href="/Docs/coming-from-go-rust-erlang.html"><span class="pn-k">Next</span><span class="pn-t">Coming from Go, Rust or Erlang</span></a></nav>
@@ -959,7 +960,7 @@ ae checksec target/main       <span class="com"># the hardening the binary carri
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.974 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.975 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>

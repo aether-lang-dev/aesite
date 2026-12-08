@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.974</span>
+      <span class="vtag">v0.975</span>
     </nav>
   </div>
 </header>
@@ -679,49 +679,58 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
 <h1 id="getting-started-with-aether">Getting Started with Aether</h1>
 <p>This page installs Aether, runs a first program, and starts a project. The language itself is taught by <a href="https://github.com/aether-lang-dev/aether/blob/main/examples/README.md">the path through the examples</a>, with <a href="/Docs/tutorial.html">the tutorial</a> beside it; <a href="#learn-aether">Learn Aether</a> at the end says how they fit together.</p>
 <h2 id="installation">Installation</h2>
-<h3 id="quick-install-recommended">Quick Install (recommended)</h3>
-<pre><code>git clone https://github.com/aether-lang-dev/aether.git
-cd aether
-./install.sh</code></pre>
-<p>This builds the compiler, CLI tool, and standard library, then installs everything to <code>~/.aether</code>. After restarting your terminal (or running <code>source ~/.bashrc</code>, <code>~/.zshrc</code>, or <code>~/.bash_profile</code>), the <code>ae</code> command is available globally.</p>
-<p>To also build the native contrib modules (sqlite, avcodec, …) whose dev libraries your machine has:</p>
-<pre><code>./install.sh --contrib-too</code></pre>
-<p>To install to a custom location:</p>
-<pre><code>./install.sh /usr/local    <span class="com"># System-wide install (needs sudo)</span></code></pre>
-<h3 id="prerequisites">Prerequisites</h3>
-<p>The installer checks for these automatically and provides platform-specific install commands if something is missing. Here's what you need:</p>
-<p><strong>macOS:</strong></p>
-<pre><code>xcode-select --install
-<span class="com"># Or with Homebrew: brew install gcc make</span></code></pre>
-<p><strong>Linux (Debian/Ubuntu/Pop!_OS/Mint):</strong></p>
-<pre><code>sudo apt-get install build-essential</code></pre>
-<p><strong>Linux (Fedora):</strong></p>
-<pre><code>sudo dnf install gcc make</code></pre>
-<p><strong>Linux (RHEL/CentOS/Rocky/AlmaLinux):</strong></p>
-<pre><code>sudo yum install gcc make</code></pre>
-<p><strong>Linux (Arch/Manjaro):</strong></p>
-<pre><code>sudo pacman -S base-devel</code></pre>
-<p><strong>Linux (openSUSE):</strong></p>
-<pre><code>sudo zypper install gcc make</code></pre>
-<p><strong>Linux (Alpine):</strong></p>
-<pre><code>apk add build-base</code></pre>
-<p><strong>Windows:</strong></p>
-<p>The easiest way is to download the pre-built release binary, no MSYS2, no manual toolchain required:</p>
-<ol><li>Download <code>aether-*-windows-x86_64.zip</code> from <a href="https://github.com/aether-lang-dev/aether/releases">GitHub Releases</a></li><li>Extract to any folder, e.g. <code>C:\aether</code></li><li>Add <code>C:\aether\bin</code> to your PATH (System Settings → Environment Variables → Path)</li><li><strong>Restart your terminal</strong> (so PATH takes effect)</li><li>Open any terminal (PowerShell or CMD):</li></ol>
+<h3 id="linux-macos-and-freebsd">Linux, macOS and FreeBSD</h3>
+<pre><code>curl -sSL https://raw.githubusercontent.com/aether-lang-dev/aether/main/get.sh | sh</code></pre>
+<p><a href="https://github.com/aether-lang-dev/aether/tree/main/get.sh">get.sh</a> installs the latest release into <code>~/.local</code> without sudo. It checks the archive against the release's SHA256SUMS before unpacking it, and against its cosign signature too when cosign is installed (<a href="/Docs/release-signing.html">release signing</a>), and tells you when <code>~/.local/bin</code> is not on your <code>PATH</code> or another <code>ae</code> comes first on it. Where no prebuilt binary exists for the platform it builds from source, which needs a C compiler and GNU make.</p>
+<p>To read the script before it runs, or to change what it installs, download it first:</p>
+<pre><code>curl -fsSLO https://raw.githubusercontent.com/aether-lang-dev/aether/main/get.sh
+sh get.sh                             <span class="com"># the latest release</span>
+sh get.sh v0.<span class="num">974.0</span>                    <span class="com"># a given one, by its tag on the releases page</span>
+AETHER_FROM_SOURCE=<span class="num">1</span> sh get.sh        <span class="com"># build from source even where a prebuilt exists</span>
+sudo PREFIX=/usr/local sh get.sh      <span class="com"># system-wide; it writes nothing outside PREFIX</span></code></pre>
+<h3 id="windows">Windows</h3>
+<p>In PowerShell (the Windows PowerShell 5.1 every Windows has, or PowerShell 7):</p>
+<pre><code>$ProgressPreference = 'SilentlyContinue'
+$rel = Invoke-RestMethod https://api.github.com/repos/aether-lang-dev/aether/releases/latest
+$zip = ($rel.assets | Where-Object name -like '*-windows-x86_64.zip').name
+$url = "https://github.com/aether-lang-dev/aether/releases/download/$($rel.tag_name)"
+Invoke-WebRequest -UseBasicParsing "$url/$zip" -OutFile $zip
+Invoke-WebRequest -UseBasicParsing "$url/SHA256SUMS" -OutFile SHA256SUMS
+$want = ((Get-Content SHA256SUMS) -match " \*?$([regex]::Escape($zip))$" -split '\s+')[0]
+if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $want) { throw "checksum mismatch for $zip" }
+Expand-Archive $zip -DestinationPath "$env:LOCALAPPDATA\Programs\aether"
+[Environment]::SetEnvironmentVariable('Path', "$env:LOCALAPPDATA\Programs\aether\bin;" + [Environment]::GetEnvironmentVariable('Path', 'User'), 'User')</code></pre>
+<p>That downloads the latest release and its SHA256SUMS, refuses an archive whose hash does not match, unpacks it and puts its <code>bin</code> on your user <code>PATH</code>. Open a new terminal, then:</p>
 <pre><code>ae version
 ae init hello
 cd hello
 ae run</code></pre>
-<p><strong>GCC is downloaded automatically on the first <code>ae run</code></strong> (~80 MB, one-time). No MSYS2, no separate installer needed.</p>
-<blockquote><strong>Windows Defender tip:</strong> The first build may trigger a scan. Adding <code>C:\aether</code> to Windows Security exclusions speeds things up.</blockquote>
-<blockquote><strong>Building from source / contributors:</strong> Install <a href="https://www.msys2.org/">MSYS2</a>, open "MSYS2 MinGW 64-bit", then <code>pacman -S mingw-w64-x86_64-gcc make git</code> and <code>make ae</code>.</blockquote>
-<h3 id="development-build-without-installing">Development Build (without installing)</h3>
-<p>If you prefer to build without installing to your system:</p>
+<p>The first build needs a C compiler. <code>ae</code> uses the one <code>$AE_CC</code> or <code>$CC</code> names, else a <code>gcc</code> on <code>PATH</code>, else one it downloaded before to <code>%USERPROFILE%\.aether\tools</code>; failing all three it downloads the pinned <a href="https://winlibs.com/">WinLibs</a> GCC 14.2 (about 250 MB, once) and checks it against a SHA-256 built into <code>ae</code> before unpacking it. No MSYS2 is needed to run Aether; building Aether itself from source on Windows is <a href="#building-from-source-on-windows">below</a>.</p>
+<p>The release's prebuilt runtime is built for MSYS2's MINGW64 GCC (the msvcrt C runtime), and the GCC <code>ae</code> downloads targets UCRT. With that GCC, or any other UCRT one, <code>ae</code> compiles the runtime from source instead: up to a minute on the first build, cached afterwards. That runtime has no OpenSSL or zlib (<a href="https://github.com/aether-lang-dev/aether/issues/4013">#4013</a>). TLS then runs on Aether's own TLS 1.3 client and server, which a program links by importing <code>std.cryptography.tls13_client</code> or <code>std.cryptography.tls13_server</code> (without the import, the request or <code>http.server_set_tls</code> returns an error naming it), and std.zlib returns "zlib unavailable". For OpenSSL and zlib, install <a href="https://www.msys2.org/">MSYS2</a>, run <code>pacman -S mingw-w64-x86_64-gcc mingw-w64-x86_64-openssl mingw-w64-x86_64-zlib mingw-w64-x86_64-ca-certificates</code> in its "MSYS2 MINGW64" shell, and put <code>C:\msys64\mingw64\bin</code> on <code>PATH</code> ahead of other compilers. <code>ae build -v</code> says which runtime it links.</p>
+<h3 id="a-release-archive-by-hand">A release archive by hand</h3>
+<p>Every <a href="https://github.com/aether-lang-dev/aether/releases/latest">release</a> has an archive per platform, <code>aether-&lt;version&gt;-&lt;platform&gt;.tar.gz</code> with <code>&lt;platform&gt;</code> one of <code>linux-x86_64</code>, <code>macos-arm64</code>, <code>macos-x86_64</code>, <code>freebsd-x86_64</code> and <code>android-aarch64</code> (a <code>.zip</code> for <code>windows-x86_64</code>), and a <code>SHA256SUMS</code> beside them. Check the archive before unpacking it:</p>
+<pre><code>VER=$(curl -fsSI https://github.com/aether-lang-dev/aether/releases/latest | sed -n <span class="str">'s#^[Ll]ocation: .*/tag/v\([^[:space:]]*\).*#\1#p'</span>)
+PLATFORM=linux-x86_64        <span class="com"># or macos-arm64, macos-x86_64, freebsd-x86_64, android-aarch64</span>
+curl -fsSLO <span class="str">"https://github.com/aether-lang-dev/aether/releases/download/v$VER/aether-$VER-$PLATFORM.tar.gz"</span>
+curl -fsSLO <span class="str">"https://github.com/aether-lang-dev/aether/releases/download/v$VER/SHA256SUMS"</span>
+grep <span class="str">" aether-$VER-$PLATFORM.tar.gz\$"</span> SHA256SUMS | sha256sum -c - \
+  &amp;&amp; mkdir -p ~/.local/aether &amp;&amp; tar xzf <span class="str">"aether-$VER-$PLATFORM.tar.gz"</span> -C ~/.local/aether
+export PATH=<span class="str">"$HOME/.local/aether/bin:$PATH"</span>   <span class="com"># and in ~/.bashrc or ~/.zshrc to keep it</span></code></pre>
+<p>The first line reads the latest version; set <code>VER</code> yourself to pin one. On macOS use <code>shasum -a 256 -c -</code> in place of <code>sha256sum -c -</code>. The archive is unpacked only when its hash matches.</p>
+<h3 id="from-a-clone-with-installsh">From a clone, with <code>install.sh</code></h3>
+<pre><code>git clone https://github.com/aether-lang-dev/aether.git
+cd aether
+./install.sh</code></pre>
+<p>This builds the compiler, the <code>ae</code> tool and the standard library and installs them to <code>~/.aether</code>, together with the VS Code extension and <a href="#version-management">version management</a>. Open a new terminal (or <code>source</code> your <code>~/.bashrc</code>, <code>~/.zshrc</code> or <code>~/.bash_profile</code>) and <code>ae</code> is on your <code>PATH</code>. <code>./install.sh /usr/local</code> installs system-wide (needs sudo), and <code>./install.sh --contrib-too</code> also builds the native contrib modules (sqlite, avcodec, ...) whose development libraries the machine has.</p>
+<p>It needs a C compiler and GNU make, and says what to install when one is missing:</p>
+<div class="tw"><table><thead><tr><th>Platform</th><th>Command</th></tr></thead><tbody><tr><td>macOS</td><td><code>xcode-select --install</code></td></tr><tr><td>Debian, Ubuntu, Mint</td><td><code>sudo apt-get install build-essential</code></td></tr><tr><td>Fedora</td><td><code>sudo dnf install gcc make</code></td></tr><tr><td>RHEL, Rocky, AlmaLinux</td><td><code>sudo yum install gcc make</code></td></tr><tr><td>Arch, Manjaro</td><td><code>sudo pacman -S base-devel</code></td></tr><tr><td>openSUSE</td><td><code>sudo zypper install gcc make</code></td></tr><tr><td>Alpine</td><td><code>apk add build-base</code></td></tr></tbody></table></div>
+<p>On NetBSD and OpenBSD, <a href="/Docs/bootstrap-from-source.html#building-on-netbsd--openbsd">Building on NetBSD / OpenBSD</a> has the packages and <code>gmake CC=cc</code>.</p>
+<h3 id="building-without-installing">Building without installing</h3>
 <pre><code>make ae
 ./build/ae version</code></pre>
-<p>This builds the <code>ae</code> CLI tool in the <code>build/</code> directory. You'll need to use <code>./build/ae</code> instead of just <code>ae</code>.</p>
+<p>This builds <code>ae</code> and the compiler in <code>build/</code>; use <code>./build/ae</code> in place of <code>ae</code>. <a href="https://github.com/aether-lang-dev/aether/blob/main/CONTRIBUTING.md#your-first-contribution">CONTRIBUTING</a> goes on from here.</p>
 <h3 id="building-from-source-on-windows">Building from source on Windows</h3>
-<p>The Aether build is GNU-make based. Use one of the two paths below, <code>nmake</code> from a Visual Studio Developer Prompt <strong>will not work</strong> (the Makefile uses GNU-only syntax that NMAKE can't parse).</p>
+<p>The Aether build is GNU-make based, and the supported way to run it on Windows is MSYS2, below; <code>nmake</code> from a Visual Studio Developer Prompt <strong>will not work</strong> (the Makefile uses GNU-only syntax that NMAKE can't parse).</p>
 <p><strong>Just running Aether? Skip this section</strong> and use the <a href="https://github.com/aether-lang-dev/aether/releases">release binary</a>, no MSYS2 setup required.</p>
 <p><strong>Building from source, recommended (MSYS2 / MinGW-w64):</strong></p>
 <ol><li>Install <a href="https://www.msys2.org/">MSYS2</a> and open the <strong>MSYS2 MinGW 64-bit</strong> shell (not the bare MSYS shell).</li><li>Install the toolchain: ``<code>bash pacman -S mingw-w64-x86_64-gcc mingw-w64-x86_64-make \ mingw-w64-x86_64-openssl mingw-w64-x86_64-zlib \ mingw-w64-x86_64-ca-certificates pkg-config make bc </code>``</li><li>Clone and build: ``<code>bash git clone https://github.com/aether-lang-dev/aether.git cd aether make ci   # full suite: compiler, ae, stdlib, REPL, C tests, .ae tests, examples </code>``</li></ol>
@@ -761,12 +770,12 @@ node hello.js</code></pre>
 cd myproject
 ae run
 ae test</code></pre>
-<p><code>ae init</code> writes <code>aether.toml</code>, <code>src/main.ae</code> and <code>tests/</code>. <code>ae run</code> and <code>ae build</code> in the directory build the program <code>aether.toml</code> names, and <code>ae test</code> runs the tests under <code>tests/</code> (<a href="/Docs/testing.html">Testing</a>). The configuration <code>ae init</code> writes:</p>
+<p><code>ae init</code> writes <code>aether.toml</code>, <code>src/main.ae</code>, <code>tests/</code>, a <code>README.md</code> and a <code>.gitignore</code>; the name is letters, digits, <code>-</code> and <code>_</code>, starting with a letter. <code>ae run</code> and <code>ae build</code> in the directory build the program <code>aether.toml</code> names, and <code>ae test</code> runs the tests under <code>tests/</code>, files named <code>test_*.ae</code> or <code>*_test.ae</code> (<a href="/Docs/testing.html">Testing</a>). The configuration <code>ae init</code> writes:</p>
 <pre><code>[package]
 name = <span class="str">"myproject"</span>
 version = <span class="str">"0.1.0"</span>
 description = <span class="str">"A new Aether project"</span>
-license = <span class="str">"MIT"</span>
+<span class="com"># license = "MIT"  # The license you publish under, as an SPDX identifier</span>
 <span class="com"># modules = "mylib, mylib/internal"  # Importable modules, if this is a library</span>
 <span class="com"># modules = "."  # Export the package ROOT (for a core/*.ae package whose modules import each other as import core.*)</span>
 
@@ -884,11 +893,11 @@ make docker-ci-embedded    <span class="com"># ARM Cortex-M4 syntax-check</span>
 <h2 id="troubleshooting">Troubleshooting</h2>
 <h3 id="build-failures">Build Failures</h3>
 <p><strong>"Aether compiler not found" (Windows)</strong></p>
-<ul><li>Make sure you <strong>restarted your terminal</strong> after adding <code>C:\aether\bin</code> to PATH</li><li>Verify: <code>where ae</code> should show <code>C:\aether\bin\ae.exe</code></li><li>Verify: <code>where aetherc</code> should show <code>C:\aether\bin\aetherc.exe</code></li><li>If both exist but it still fails, set <code>AETHER_HOME</code>: <code>set AETHER_HOME=C:\aether</code></li></ul>
+<ul><li>Open a new terminal after changing <code>PATH</code>: a terminal keeps the <code>PATH</code> it started with.</li><li>In PowerShell, <code>Get-Command ae, aetherc</code> should list both from the same <code>bin</code> folder (in cmd, <code>where ae aetherc</code>; in PowerShell <code>where</code> is <code>Where-Object</code>, not that program).</li><li><code>ae version</code> names the <code>aetherc</code> it will run; a different folder from <code>ae</code>'s means another install comes first.</li></ul>
 <p><strong>"gcc: command not found" (Windows)</strong></p>
-<ul><li>This should not happen with the pre-built binary, <code>ae</code> auto-downloads GCC (~80 MB) on first run</li><li>If you built from source via MSYS2, open the "MSYS2 MinGW 64-bit" shell, not plain PowerShell</li><li>Verify: <code>gcc --version</code> should show MinGW-w64 GCC</li></ul>
+<ul><li>A release <code>ae</code> finds or downloads its C compiler itself (see <a href="#windows">Windows</a> above), so this comes from a source build.</li><li>Building from source, work in the "MSYS2 MinGW 64-bit" shell, not plain PowerShell; <code>gcc --version</code> there should show MinGW-w64 GCC.</li></ul>
 <p><strong>"pthread.h: No such file or directory"</strong></p>
-<ul><li>Linux: the C library's development headers are missing: <code>build-essential</code> brings them on Debian and Ubuntu (<code>libc6-dev</code>), and the other distributions' packages listed under Prerequisites do too</li><li>Windows: The Aether runtime uses Win32 threads natively, no pthread library needed</li></ul>
+<ul><li>Linux: the C library's development headers are missing: <code>build-essential</code> brings them on Debian and Ubuntu (<code>libc6-dev</code>), and the other distributions' packages in the table under <a href="#from-a-clone-with-installsh">From a clone</a> do too</li><li>Windows: The Aether runtime uses Win32 threads natively, no pthread library needed</li></ul>
 <p><strong>A function from the standard library is undefined</strong></p>
 <ul><li><code>ae run</code> reads the standard library of the installed toolchain: run <code>ae version</code>, and <code>ae upgrade</code> when it names a newer release.</li></ul>
 <p><strong>Test failures (building from source)</strong></p>
@@ -901,11 +910,11 @@ make docker-ci-embedded    <span class="com"># ARM Cortex-M4 syntax-check</span>
 <p><strong>Linux:</strong></p>
 <ul><li>Kernel 4.14+ recommended for full NUMA support</li><li>AddressSanitizer may require <code>gcc-multilib</code> on some distributions</li><li>Each scheduler thread is bound to one of the CPUs the process may use (its <code>taskset</code> or cpuset mask), and a container's CPU quota limits how many threads start</li></ul>
 <p><strong>Windows:</strong></p>
-<ul><li>Pre-built binaries work in any terminal (PowerShell, CMD, Windows Terminal)</li><li>GCC is auto-downloaded on first <code>ae run</code> no MSYS2 or manual setup required</li><li>The runtime uses Win32 threads natively, no pthreads library required</li><li>Each scheduler thread gets an ideal processor (<code>SetThreadIdealProcessor</code>), a hint: Windows keeps it there and moves it when another program is using that CPU</li><li><strong>Building from source:</strong> Use MSYS2 MinGW 64-bit shell with <code>make ae</code></li></ul>
+<ul><li>Pre-built binaries work in any terminal (PowerShell, CMD, Windows Terminal)</li><li>With no GCC on <code>PATH</code>, <code>ae</code> downloads one on the first build; see <a href="#windows">Windows</a> for what that runtime leaves out</li><li>The runtime uses Win32 threads natively, no pthreads library required</li><li>Each scheduler thread gets an ideal processor (<code>SetThreadIdealProcessor</code>), a hint: Windows keeps it there and moves it when another program is using that CPU</li><li><strong>Building from source:</strong> Use MSYS2 MinGW 64-bit shell with <code>make ae</code></li></ul>
 <nav class="doc-prevnext" aria-label="Previous and next page"><span></span><a class="pn-next" href="/Docs/tutorial.html"><span class="pn-k">Next</span><span class="pn-t">Learn Aether: the tutorial</span></a></nav>
       </article>
     </main>
-    <nav class="toc" aria-label="On this page"><div class="toc-h">On this page</div><a href="#installation" class="l2" data-id="installation">Installation</a><a href="#quick-install-recommended" class="l3" data-id="quick-install-recommended">Quick Install (recommended)</a><a href="#prerequisites" class="l3" data-id="prerequisites">Prerequisites</a><a href="#development-build-without-installing" class="l3" data-id="development-build-without-installing">Development Build (without installing)</a><a href="#building-from-source-on-windows" class="l3" data-id="building-from-source-on-windows">Building from source on Windows</a><a href="#editor-setup" class="l3" data-id="editor-setup">Editor Setup</a><a href="#your-first-aether-program" class="l2" data-id="your-first-aether-program">Your First Aether Program</a><a href="#a-project" class="l2" data-id="a-project">A Project</a><a href="#packages" class="l3" data-id="packages">Packages</a><a href="#the-ae-command" class="l2" data-id="the-ae-command">The ae command</a><a href="#tools-for-when-you-are-stuck" class="l2" data-id="tools-for-when-you-are-stuck">Tools for When You Are Stuck</a><a href="#learn-aether" class="l2" data-id="learn-aether">Learn Aether</a><a href="#version-management" class="l2" data-id="version-management">Version Management</a><a href="#reclaiming-disk-space" class="l3" data-id="reclaiming-disk-space">Reclaiming disk space</a><a href="#webassembly-and-embedded-targets" class="l2" data-id="webassembly-and-embedded-targets">WebAssembly and Embedded Targets</a><a href="#esp32-xtensa" class="l3" data-id="esp32-xtensa">ESP32 (Xtensa)</a><a href="#troubleshooting" class="l2" data-id="troubleshooting">Troubleshooting</a><a href="#build-failures" class="l3" data-id="build-failures">Build Failures</a><a href="#quick-tips-when-you-hit-trouble" class="l3" data-id="quick-tips-when-you-hit-trouble">Quick tips when you hit trouble</a><a href="#platform-specific-notes" class="l3" data-id="platform-specific-notes">Platform-Specific Notes</a></nav>
+    <nav class="toc" aria-label="On this page"><div class="toc-h">On this page</div><a href="#installation" class="l2" data-id="installation">Installation</a><a href="#linux-macos-and-freebsd" class="l3" data-id="linux-macos-and-freebsd">Linux, macOS and FreeBSD</a><a href="#windows" class="l3" data-id="windows">Windows</a><a href="#a-release-archive-by-hand" class="l3" data-id="a-release-archive-by-hand">A release archive by hand</a><a href="#from-a-clone-with-installsh" class="l3" data-id="from-a-clone-with-installsh">From a clone, with install.sh</a><a href="#building-without-installing" class="l3" data-id="building-without-installing">Building without installing</a><a href="#building-from-source-on-windows" class="l3" data-id="building-from-source-on-windows">Building from source on Windows</a><a href="#editor-setup" class="l3" data-id="editor-setup">Editor Setup</a><a href="#your-first-aether-program" class="l2" data-id="your-first-aether-program">Your First Aether Program</a><a href="#a-project" class="l2" data-id="a-project">A Project</a><a href="#packages" class="l3" data-id="packages">Packages</a><a href="#the-ae-command" class="l2" data-id="the-ae-command">The ae command</a><a href="#tools-for-when-you-are-stuck" class="l2" data-id="tools-for-when-you-are-stuck">Tools for When You Are Stuck</a><a href="#learn-aether" class="l2" data-id="learn-aether">Learn Aether</a><a href="#version-management" class="l2" data-id="version-management">Version Management</a><a href="#reclaiming-disk-space" class="l3" data-id="reclaiming-disk-space">Reclaiming disk space</a><a href="#webassembly-and-embedded-targets" class="l2" data-id="webassembly-and-embedded-targets">WebAssembly and Embedded Targets</a><a href="#esp32-xtensa" class="l3" data-id="esp32-xtensa">ESP32 (Xtensa)</a><a href="#troubleshooting" class="l2" data-id="troubleshooting">Troubleshooting</a><a href="#build-failures" class="l3" data-id="build-failures">Build Failures</a><a href="#quick-tips-when-you-hit-trouble" class="l3" data-id="quick-tips-when-you-hit-trouble">Quick tips when you hit trouble</a><a href="#platform-specific-notes" class="l3" data-id="platform-specific-notes">Platform-Specific Notes</a></nav>
   </div>
 </div>
 <script src="/docs.js" defer></script>
@@ -914,7 +923,7 @@ make docker-ci-embedded    <span class="com"># ARM Cortex-M4 syntax-check</span>
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.974 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.975 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>
