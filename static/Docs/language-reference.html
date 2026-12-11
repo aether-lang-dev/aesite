@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.979</span>
+      <span class="vtag">v0.980</span>
     </nav>
   </div>
 </header>
@@ -2595,7 +2595,9 @@ main() {
 }</code></pre>
 <pre><code>count 5, x 3</code></pre>
 <p>An arm binds the message's fields <strong>by name</strong>: <code>Increment(amount)</code> binds the field <code>amount</code>, <code>Move(dx: step, dy)</code> binds the field <code>dx</code> as <code>step</code> and <code>dy</code> as itself, in any order, and an arm may leave fields out (<code>Show</code> binds none). A name that is no field of the message is an error at the arm, naming the fields it has (#3164); so is a binding named like a state of the actor, which the <code>field: name</code> form renames. An actor has one arm per message: an arm matches by the message alone, so a second arm for a message the actor already receives (in the same <code>receive</code> block or another) could never run, and the compiler refuses it, naming the first.</p>
-<p>A message literal is written where it is sent, asked or replied: <code>c ! Add { n: 2 }</code>, <code>try_send(c, Add { n: 2 })</code>, <code>c ? Get {}</code>, <code>reply Got { v: 1 }</code>. Bound to a local, passed to a function or stored, it is refused at the literal, <em>'Add' is a message, and a message literal is written where it is sent, asked or replied, not kept as a value</em>; keep the field values in locals or a struct and build the message in the send (#4018).</p>
+<p>A message is a value (#4018). <code>a = Add { n: 2, s: "hi" }</code> gives <code>a</code> the type <code>Add</code>, as a parameter <code>m: Add</code> or a return type <code>-&gt; Add</code> names it. <code>a.n</code> reads a field and <code>a.n = 3</code> stores one; <code>a</code> is copied by assignment (<code>b = a</code> is a value of its own), passed, returned, held in a struct field or an array, and released when its scope ends, like a struct value. It is sent, asked and replied as the message it is: <code>c ! a</code>, <code>try_send(c, a)</code>, <code>r = c ? a</code>, <code>reply a</code>. A send reads the value's fields, exactly as <code>c ! Add { n: a.n, s: a.s }</code> does, so a string field is copied into the message and <code>a</code> keeps its own; a send leaves <code>a</code> as it was. The literal's fields are checked where it is written: <code>Add { m: 2 }</code> is <em>message 'Add' has no field 'm'; its fields are n, s</em>, and a wrong type is refused at that field. Two shapes are refused:</p>
+<ul><li>A message value computed inside an expression, <code>if (c ? make(1)) == 1</code>, since a send reads the value field by field and so takes it from a name or a field: bind it first, <code>m = make(1)</code>, then <code>c ? m</code>. A send or ask that is a whole statement (<code>c ! make(1)</code>, <code>r = c ? make(1)</code>, <code>return c ? make(1)</code>) binds it for you.</li><li>A message with an owned field kept as a value, <em>message 'Chunk' holds an owned value in field 'data', and an owned value is not copied, so 'Chunk' is not kept as a value</em>: an owned value is moved into the message, so the message is built where it is sent, <code>c ! Chunk { data: move b }</code>.</li></ul>
+<p>Sending anything else is refused at the operand, <em>this value is a int, and a send or an ask takes a message</em>.</p>
 <h3 id="receive-timeouts">Receive Timeouts</h3>
 <p>The <code>after</code> clause fires a handler if no message arrives within N milliseconds:</p>
 <pre><code>actor Monitor {
@@ -3796,7 +3798,7 @@ process_file(path: string) {
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.979 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.980 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>

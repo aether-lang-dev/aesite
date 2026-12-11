@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.979</span>
+      <span class="vtag">v0.980</span>
     </nav>
   </div>
 </header>
@@ -684,9 +684,9 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
 <p>The actor runtime includes several performance optimizations applied automatically. See <a href="/Docs/runtime-optimizations.html">runtime-optimizations.md</a> for detailed descriptions of each technique.</p>
 <h3 id="scheduler-design">Scheduler Design</h3>
 <p><strong>Partitioned Multicore Scheduler:</strong></p>
-<ul><li>Locality-aware actor placement at spawn time (actors placed on the caller's core)</li><li>Each core processes only its local actors in the fast path</li><li>Work stealing activated when cores become idle</li><li>Non-blocking work stealing using try-lock with ascending core-id lock ordering</li><li>NUMA-aware allocation when available (Linux and Windows; on macOS <code>aether_numa_alloc</code> is a plain <code>malloc</code>)</li><li>Message-driven actor migration co-locates communicating actors on the sender's core: an actor a message from another core reaches moves to that core before it runs it, so a chain of sends (a ring, a pipeline) gathers on one core in its first round, where its sends are local</li><li>An actor moves only by its own core, and only while no message for it is on its way through a core's queues (each such message is counted in the actor's <code>inflight</code>), so the messages one actor sends another arrive in order across a move (#3090, #3093)</li></ul>
-<p><strong>Work Stealing:</strong></p>
-<ul><li>Triggered after extended idle scheduler cycles</li><li>Selects the core with the most pending work</li><li>Takes entire actors (not individual messages) to preserve cache locality: the idle core asks the busy one for an actor, and the busy core moves it, as every move is made</li><li>Uses ascending core-id lock ordering consistent with migration to prevent deadlock</li></ul>
+<ul><li>Locality-aware actor placement at spawn time (actors placed on the caller's core)</li><li>Each core processes only its local actors in the fast path</li><li>Work stealing while a core spins idle: it asks a core with two or more actors ready to share them</li><li>Non-blocking: the busy core hands actors over between two steps, by the same move every migration makes (try-lock in ascending core-id order)</li><li>NUMA-aware allocation when available (Linux and Windows; on macOS <code>aether_numa_alloc</code> is a plain <code>malloc</code>)</li><li>Message-driven actor migration co-locates communicating actors on the sender's core: an actor a message from another core reaches moves to that core before it runs it, so a chain of sends (a ring, a pipeline) gathers on one core in its first round, where its sends are local</li><li>An actor moves only by its own core, and only while no message for it is on its way through a core's queues (each such message is counted in the actor's <code>inflight</code>), so the messages one actor sends another arrive in order across a move (#3090, #3093)</li></ul>
+<p><strong>Work Stealing (#3967):</strong></p>
+<ul><li>Asked by a core in its idle spin, every 16 passes, not after a long idle stretch</li><li>Selects the core whose ready list holds the most actors, two or more (<code>runnable</code>)</li><li>Takes entire actors (not individual messages) to preserve cache locality: the idle core asks, and the busy core hands it up to half the actors left in its ready pass, at most 128, moving each as every move is made</li><li>A send steps its target inline once per step of the sender, so the rest of a fan-out waits on the ready list, where it can be taken, instead of running child after child on the parent's core</li><li>Uses ascending core-id lock ordering consistent with migration to prevent deadlock</li></ul>
 <p><strong>Message Delivery:</strong></p>
 <ul><li>Same-core messages: direct mailbox write (no queue overhead)</li><li>Cross-core messages: lock-free queue with batch dequeue</li><li>Adaptive batch processing: 64 to 512 messages per scheduler pass</li></ul>
 <h3 id="active-optimizations">Active Optimizations</h3>
@@ -937,7 +937,7 @@ Stack trace (most recent call first):
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.979 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.980 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>

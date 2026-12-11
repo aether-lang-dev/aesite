@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.979</span>
+      <span class="vtag">v0.980</span>
     </nav>
   </div>
 </header>
@@ -792,9 +792,9 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
 <p><strong>Locality-Aware Placement:</strong></p>
 <ol><li>Actors placed on the caller's core at spawn time</li><li>Main thread spawns default to core 0, keeping top-level actor groups co-located</li><li>Actors spawned from within actor handlers inherit the parent's core</li><li>Each core processes only its local actors in the fast path</li><li>Same-core messages delivered directly to mailbox (no queue overhead)</li><li>Cross-core messages enqueued to target core's lock-free incoming queue</li></ol>
 <p><strong>Message-Driven Migration:</strong></p>
-<ol><li>Cross-core sender sets <code>migrate_to</code> hint on target actor, requesting migration to the sender's core</li><li>Owning scheduler checks migration hints after coalesce-buffer processing (targeted, O(batch_size)) and when it takes the actor from its ready list (#3540): a work steal pushes the actor it asks for there, and a move that fails is pushed again and asked on the next pass</li><li>Actor relocated using ascending core-id lock ordering with non-blocking try-lock</li><li>Migrated-actor messages forwarded with spin-retry to prevent drops</li></ol>
-<p><strong>Work Stealing (idle cores):</strong></p>
-<ol><li>Core becomes idle after extended empty cycles</li><li>Scans all cores to find busiest (most pending work)</li><li>Non-blocking try-lock attempt using ascending core-id ordering</li><li>Steals one actor if victim has more than 4 actors</li><li>Stolen actor reassigned to idle core</li></ol>
+<ol><li>Cross-core sender sets <code>migrate_to</code> hint on target actor, requesting migration to the sender's core</li><li>Owning scheduler checks migration hints after coalesce-buffer processing (targeted, O(batch_size)) and when it takes the actor from its ready list (#3540): a move that fails is pushed again and asked on the next pass</li><li>Actor relocated using ascending core-id lock ordering with non-blocking try-lock</li><li>Migrated-actor messages forwarded with spin-retry to prevent drops</li></ol>
+<p><strong>Work Stealing (idle cores, #3967):</strong></p>
+<ol><li>A core whose ready list holds two or more actors publishes the count (<code>runnable</code>), and wakes one parked core when no other core is spinning, as Go's scheduler wakes an idle P for new work (the waking core is not counted as spinning, as Go's spinning M leaves the count before its <code>wakep</code>)</li><li>A spinning core, every 16 idle passes, asks the core with the largest count to share, by a word on that core (<code>steal_ask</code>); one ask stands at a time. A core about to park looks once more, after publishing <code>parked</code>, for a count nobody has asked for yet, and spins again to ask if it finds one; with the fence on the publishing side, a core whose spin ended as the work appeared does not sleep through it</li><li>The busy core reads the word between two entries of its ready pass and hands the asker up to half of the entries left (at most 128), from the end of the pass, each moved by <code>move_actor</code> as every move is made. Only actors with messages waiting move: an entry with nothing to step (a registration's) stays where the program placed it, and a tail with no work publishes no count until the next pass</li><li>An actor moves only when no message it sent is still on its way through a core's queues (#3240), which its own mark tells: a send stamps the sender with its core's generation, and the core's next look at its outbound queues that finds them empty settles every stamp before it</li><li>A send steps its target inline once per step of the sender, as Go's <code>runnext</code> holds one goroutine: the rest wait on the ready list, where an idle core can take them, so a parent's fan-out is not run child after child on its own core</li></ol>
 <p><strong>NUMA-Aware Allocation:</strong></p>
 <ol><li>Detects NUMA topology at scheduler initialization</li><li>Allocates actor structures on the NUMA node local to the assigned core</li><li>Falls back to standard malloc on single-node systems</li><li>Platform support: Linux (libnuma), Windows (VirtualAllocExNuma), macOS (fallback)</li></ol>
 <p><strong>Key Files:</strong></p>
@@ -848,6 +848,8 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
 <h3 id="why-work-stealing">Why Work Stealing?</h3>
 <p><strong>Advantages:</strong></p>
 <ul><li>Automatic load balancing for uneven workloads</li><li>Cache-friendly for local work</li><li>Non-blocking: failed steals do not block progress</li></ul>
+<p><strong>How it is shaped, and what it cannot do (#3967):</strong> spawns land on the spawning core, which keeps a parent's messages to its children local, so a fan-out starts on one core and spreads only by stealing. An idle core asks and the busy core gives, between two steps, because only an actor's own core moves it (#3090). What one step does cannot be split: a single long handler keeps its core until it returns, and the actors it feeds spread once it has. The skynet benchmark (a tree of 1,111 actors that sums a million leaves) runs in about 57% of the time it took when an idle core looked only after 5,000 empty passes, at a core that had taken 100 queued messages, and took one actor per look: 561 to 322 ns per message (Windows, 24 threads, medians of 21 runs), of which the per-thread actor chunks of the same change give 425 to</p>
+<ol><li>Ping-pong, which never has two actors ready and whose only new work is the inline-step check, measures 1 to 2 ns slower of its 45 ns per message.</li></ol>
 <p><strong>Alternatives Considered:</strong></p>
 <ul><li>Round-robin: poor load balancing</li><li>Per-core task queue: no load balancing</li><li>Global queue: high contention</li></ul>
 <h3 id="why-lock-free-queues">Why Lock-Free Queues?</h3>
@@ -876,7 +878,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.979 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.980 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>

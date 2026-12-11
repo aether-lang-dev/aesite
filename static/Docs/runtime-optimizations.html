@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.979</span>
+      <span class="vtag">v0.980</span>
     </nav>
   </div>
 </header>
@@ -754,7 +754,7 @@ scheduler_send_batch_flush();  <span class="com">// Bulk send with one atomic pe
 <h3 id="message-driven-actor-migration">Message-Driven Actor Migration</h3>
 <p><strong>Implementation:</strong> <code>runtime/scheduler/multicore_scheduler.c</code> (<code>scheduler_send_remote</code>, scheduler actor loop)</p>
 <p>When a cross-core send occurs, the sender sets a <code>migrate_to</code> hint on the target actor, requesting migration to the sender's core. The scheduler thread that owns the actor checks migration hints in two places:</p>
-<ol><li><strong>After coalesce-buffer processing</strong> (targeted, O(batch_size)): Immediately after delivering and processing messages from the coalesce buffer, the scheduler checks <code>migrate_to</code> on each actor it just processed. This provides fast migration response without scanning the full actor list.</li><li><strong>From the ready list</strong> (O(actors with work), #3540): a hint the targeted path could not act on (the move failed: a lock was taken, a message of the actor was in flight) pushes the actor on its core's ready list, and a work steal pushes the actor it asks for, so the core asks the move again on its next pass. The scheduler used to scan all local actors for pending hints whenever no message arrived through its queues, which loaded every actor of the core, idle ones included, on every idle pass.</li></ol>
+<ol><li><strong>After coalesce-buffer processing</strong> (targeted, O(batch_size)): Immediately after delivering and processing messages from the coalesce buffer, the scheduler checks <code>migrate_to</code> on each actor it just processed. This provides fast migration response without scanning the full actor list.</li><li><strong>From the ready list</strong> (O(actors with work), #3540): a hint the targeted path could not act on (the move failed: a lock was taken, a message of the actor was in flight) pushes the actor on its core's ready list, so the core asks the move again on its next pass. A work steal is served from the same list: the busy core hands an asking idle core actors from the end of its ready pass (#3967). The scheduler used to scan all local actors for pending hints whenever no message arrived through its queues, which loaded every actor of the core, idle ones included, on every idle pass.</li></ol>
 <p>Migration uses ascending core-id lock ordering to prevent deadlock between concurrent migration and work-stealing operations. Both locks are acquired via non-blocking try-lock, if either lock is contended, migration is deferred to the next iteration. The actor is always processed before migration is attempted, ensuring progress even under constant migration pressure.</p>
 <h3 id="inline-single-field-messages">Inline Single-Field Messages</h3>
 <p><strong>Implementation:</strong> <code>compiler/codegen/codegen.c</code></p>
@@ -855,6 +855,7 @@ atomic_store_explicit(&amp;sched-&gt;idle_cycles, <span class="num">0</span>, me
 <p>So the ceiling for actor pooling is roughly 3% of non-idle CPU in the construction phase of a benchmark built to do nothing but construct actors, and well under 1% of a realistic run. A pool cannot capture even that much: it still has to re-initialize the mailbox, atomics, <code>alloc_size</code> and the panic/dead flags, which is most of what <code>scheduler_spawn_actor</code>'s own 10% is doing. The allocation call is the small half of the small number.</p>
 <p>Against that, a correct pool has to be size-class bucketed (actors are variable-size derived structs), preserve NUMA affinity, and handle release happening on a different core than spawn because work stealing migrates actors mid-life. The previous attempt (removed in PR #1330) got the layout wrong and routed NUMA-allocated memory to plain <code>free()</code>.</p>
 <p>Not worth it at this ratio. Revisit if a profile ever shows allocation as a double-digit share.</p>
+<p><strong>Where allocation did pay (#3967):</strong> not reuse but the allocation itself, on Windows. A machine with one NUMA node takes each actor from <code>_aligned_malloc</code>, one call per spawn into the process heap from every core's thread. Actors spawned for the spawning thread's own core, and the main thread's spawns, now come from that thread's 256 KB chunks, bump-allocated in order and freed with the scheduler's tables (off under ASan, which then sees each block). Skynet on Windows went from 425 to 322 ns per message with the chunks, the rest of the change equal (24 threads, medians of 21 runs). An actor released early leaves its block in the chunk, kept for the next spawn of its size (#2517) as before. Not measured on macOS or Linux, where the profile above put the allocator at 3%.</p>
 <p><strong>Side finding worth its own look:</strong> <code>tlv_get_addr</code> is 6.7% of non-idle time, stable across all three samples, and about twice the allocator. Thread-local variable access is a larger cost in the actor hot path than actor allocation ever was.</p>
 <h2 id="helpers-outside-the-scheduler">Helpers Outside the Scheduler</h2>
 <p>These headers hold working code with tests of their own, but no scheduler or compiler path calls them: a program gets none of them by setting a flag. The flags that name them (<code>AETHER_OPT_LOCKFREE_MAILBOX</code>, <code>AETHER_OPT_MESSAGE_DEDUP</code>, <code>AETHER_FLAG_LOCKFREE_MAILBOX</code>, <code>AETHER_FLAG_ENABLE_SIMD</code>) are recorded and printed by the runtime's configuration and change nothing else. C code that wants one includes the header and calls it.</p>
@@ -955,7 +956,7 @@ while j &lt; N {
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.979 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.980 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>

@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.979</span>
+      <span class="vtag">v0.980</span>
     </nav>
   </div>
 </header>
@@ -781,7 +781,7 @@ _Atomic <span class="kw">uint64_t</span> messages_processed; <span class="com">/
 <h2 id="core-assignment-and-migration">Core Assignment and Migration</h2>
 <p>Actors are assigned to cores at spawn time using locality-aware placement: the runtime places each actor on the caller's core so that parent-child messaging stays local. Actors spawned from the main thread default to core 0, keeping all top-level actors co-located for efficient intra-group messaging. Actors spawned from within actor handlers (on scheduler threads) inherit the parent's core.</p>
 <p>During operation, cross-core senders set a <code>migrate_to</code> hint on the target actor. The owning scheduler checks migration hints after processing messages in the coalesce buffer and migrates the actor to the sender's core. This co-locates communicating actors regardless of their initial placement.</p>
-<p>Both migration and work stealing use ascending core-id lock ordering to prevent deadlock.</p>
+<p>Both migration and work stealing use ascending core-id lock ordering to prevent deadlock: an idle core asks a core with two or more actors ready to share them, and that core hands them over between two steps by the same move a migration makes (#3967).</p>
 <h2 id="best-practices">Best Practices</h2>
 <p><strong>Do:</strong></p>
 <ul><li>Let the scheduler handle core assignment and migration</li><li>Use <code>scheduler_send_remote</code> for all cross-core messages</li><li>Initialize <code>migrate_to = -1</code> when creating actors manually</li><li>Ensure test actor structs match <code>ActorBase</code> field layout exactly</li></ul>
@@ -813,7 +813,7 @@ _Atomic <span class="kw">uint64_t</span> messages_processed; <span class="com">/
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.979 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.980 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>

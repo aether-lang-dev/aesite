@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.979</span>
+      <span class="vtag">v0.980</span>
     </nav>
   </div>
 </header>
@@ -972,7 +972,11 @@ make ci-riscv64</code></pre>
 <p>Before the runtime was cached, every new program paid the first column. The cache does not make the fallback free: it is paid once for each compiler, set of flags and state of the sources. <code>ae run</code> (<code>-O0 -g</code>) and <code>ae build</code> (<code>-O2</code>) each build one, so do <code>--emit=lib</code>, <code>--trace</code> and every other set of <code>[build] cflags</code>; an edit to a runtime or std C source builds another (an edit to the program does not), and in a source tree the program is built again too, as its own key folds the runtime's sources when the runtime is compiled from source; and the cache's size cap can evict one, which the next build makes again. Editing and rebuilding a program is a hit after its first build.</p>
 <p>The archive is made with the compiler's own archiver, and under <code>-flto</code> with its LTO-aware one (<code>gcc-ar</code>, <code>llvm-ar</code>; <code>zig ar</code> for <code>zig cc</code>): plain <code>ar</code> gives GCC's slim LTO objects no symbol index, and the link finds none of the runtime's symbols. No archive without a symbol index is published; when no archiver makes one, the build links the objects. An archive the cache does not take is linked from where it was made and removed when the build is done.</p>
 <p>The compilers this reaches on Windows are any not on the archive's C runtime and mingw-w64: <code>zig cc</code>; MSYS2's UCRT64 GCC, MSYS2's default environment, against the MINGW64 (msvcrt) archive the releases ship; and the WinLibs GCC that <code>ae</code> downloads when no gcc is on PATH, GCC 14.2.0 on UCRT. Its zip is checked against a pinned SHA-256 before it is unpacked.</p>
-<p><code>ae cflags --libs</code> names the archive as it is and asks no compiler anything: a build that links <code>libaether.a</code> with a compiler of its own reads <code>libaether.crt</code> and compares it with what that compiler targets (install-layout.md), as <code>ae</code> does.</p>
+<p><strong>Archives for other C runtimes (#4013).</strong> A toolchain can carry more than one archive: each further one is a whole lib directory of its own, in a directory under the first archive's, with its own <code>libaether.crt</code>, its contrib archives and the libraries its link names. When the compiler refuses the first, <code>ae</code> asks about the next, in name order, and links the first it accepts; only when it accepts none is the runtime compiled from source. Everything taken from the archive's directory follows the one chosen: <code>-L</code>, <code>contrib/</code>, the manifest object and the remembered decision. A toolchain with none asks exactly as before.</p>
+<p>The Windows release carries <code>lib/ucrt/</code> for the compiler <code>ae</code> installs: WinLibs refuses the MINGW64 archive's msvcrt, and ships no OpenSSL and no zlib, so before it a program built with it compiled the runtime from source without either (std.zlib answered "zlib unavailable", and TLS was only the pure-Aether client and server). <code>lib/ucrt/</code> holds the runtime, the contrib archives, OpenSSL 3.6.5 and zlib 1.3.2, all built by that compiler (<code>scripts/build-windows-ucrt-deps.sh</code>, <code>scripts/stage-windows-ucrt.sh</code>), which checks that the UCRT archive needs the same OpenSSL and zlib symbols as the first. Measured on Windows with no gcc on PATH, a first build of a program importing std.zlib and std.cryptography:</p>
+<div class="tw"><table><thead><tr><th>release</th><th>first build</th><th><code>zlib.available()</code></th><th>OpenSSL (<code>hash_supported("sha3-256")</code>)</th></tr></thead><tbody><tr><td>without <code>lib/ucrt/</code></td><td>20 s, runtime from source</td><td>0</td><td>0</td></tr><tr><td>with <code>lib/ucrt/</code></td><td>1 s, <code>lib/ucrt/libaether.a</code> linked</td><td>1</td><td>1</td></tr></tbody></table></div>
+<p><code>lib/ucrt/</code> is 37 MB unpacked and 10.4 MB of the zip. The <code>Windows / release zip with ae's own compiler</code> CI leg stages the release, installs the compiler the way a newcomer gets it and checks all of this on every PR.</p>
+<p><code>ae cflags --libs</code> names the archive as it is and asks no compiler anything, except in a toolchain that carries an archive for another C runtime: there it names the one <code>ae build</code> links with the compiler (<code>--cc</code>, else the one <code>ae</code> drives), and the first when none is accepted. A build that links <code>libaether.a</code> with a compiler of its own reads <code>libaether.crt</code> and compares it with what that compiler targets (install-layout.md), as <code>ae</code> does.</p>
 <p>The same-OS, cross-arch cell is then a one-liner. On an x86_64 Linux host with a cross-gcc installed:</p>
 <pre><code>CC=aarch64-linux-gnu-gcc ae build --emit=lib core/embed.ae -o libfoo.so
 file libfoo.so          <span class="com"># =&gt; ELF 64-bit LSB shared object, ARM aarch64</span>
@@ -1088,7 +1092,7 @@ make ae AETHER_ENABLE_LLM=<span class="num">1</span> \
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.979 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.980 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>
