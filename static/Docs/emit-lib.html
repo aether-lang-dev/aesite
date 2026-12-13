@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.985</span>
+      <span class="vtag">v0.986</span>
     </nav>
   </div>
 </header>
@@ -1009,7 +1009,7 @@ aether_config_free_deep(root);   <span class="com">/* nested map + list freed to
     <span class="kw">int</span>         source_line;
 } AetherLibClosure;</code></pre>
 <p>Three sources populate it, all reachable from the set of top-level, non-imported, non-<code>_</code>-suffixed functions (which is broader than the ABI function table, a builder or a <code>fn</code>-parameter function is exactly what the ABI gate excludes, yet its bare symbol is still linkable by an Aether consumer):</p>
-<ul><li><strong><code>builder</code></strong>, an export that takes an injected <code>_ctx</code> (the <code>builder</code> keyword or the <code>_ctx: ptr</code> first-param convention). The "call me with a trailing block" signal; <code>capture_count</code> is 0.</li><li><strong><code>param</code></strong>, a closure-typed (<code>fn</code>) parameter of an export. <code>name</code> is the parameter, <code>signature</code> its <code>|...| -&gt; R</code> shape.</li><li><strong><code>trailing-block</code></strong>, a trailing-block closure literal in an export's body.</li><li><strong><code>literal</code></strong>, any other hoisted closure literal in an export's body. For both of these, <code>captures</code> lists the enclosing variables the closure closes over with their rendered Aether types.</li></ul>
+<ul><li><strong><code>builder</code></strong>, an export declared with the <code>builder</code> keyword. The "call me with a trailing block" signal; <code>capture_count</code> is 0. A plain function whose first parameter is <code>_ctx: ptr</code> (a setter a block's calls inject the context into) is not one: it is an ordinary export in the function table.</li><li><strong><code>param</code></strong>, a closure-typed (<code>fn</code>) parameter of an export. <code>name</code> is the parameter, <code>signature</code> its <code>|...| -&gt; R</code> shape.</li><li><strong><code>trailing-block</code></strong>, a trailing-block closure literal in an export's body.</li><li><strong><code>literal</code></strong>, any other hoisted closure literal in an export's body. For both of these, <code>captures</code> lists the enclosing variables the closure closes over with their rendered Aether types.</li></ul>
 <p>Closure-literal return types are best-effort: rendered when resolved, <code>?</code> when the body type-checks lazily and the type isn't known at emit time. Captures and parameter types are exact.</p>
 <h4 id="struct-records-and-source-signatures-v4-schema-13-2297">Struct records and source signatures (v4, schema "1.3", #2297)</h4>
 <p>The display <code>signature</code> flattens a typed pointer to <code>ptr</code> and spells a struct <code>struct Vec3</code>, which is enough to call through a C ABI and not enough to declare the function on the Aether side. Two additions carry what an Aether importer needs:</p>
@@ -1114,7 +1114,7 @@ for i in range(meta.function_count):
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.985 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.986 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>
