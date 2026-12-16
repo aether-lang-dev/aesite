@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.989</span>
+      <span class="vtag">v0.990</span>
     </nav>
   </div>
 </header>
@@ -2954,7 +2954,7 @@ struct Frame {
     material: core.Shader
 }</code></pre>
 <p>A struct name resolves where it is written, the way a function's does:</p>
-<ul><li><code>gpu.Shader</code>, <code>*gpu.Shader</code> and <code>gpu.Shader { ... }</code> name gpu's.</li><li>A bare <code>Shader</code> is the file's own struct of that name, if it has one; a module's code names its own structs bare, as before.</li><li>Otherwise it is the one struct of that name among the modules the file imports. When two imports define one, a selective import naming it decides (<code>import gpu (Shader)</code>); without one the bare name is an error, <code>struct 'Shader' is ambiguous here: the imported modules 'gpu' and 'core' each define one</code>, and the qualified spelling is the fix.</li></ul>
+<ul><li><code>gpu.Shader</code>, <code>*gpu.Shader</code> and <code>gpu.Shader { ... }</code> name gpu's.</li><li>A bare <code>Shader</code> is the file's own struct of that name, if it has one; a module's code names its own structs bare, as before.</li><li>Otherwise it is the one struct of that name among the modules the file imports. When two imports define one, a selective import naming it decides (<code>import gpu (Shader)</code>); without one the bare name is an error, <code>struct 'Shader' is ambiguous here: the imported modules 'gpu' and 'core' each define one</code>, and the qualified spelling is the fix.</li><li>When no import of the file defines it, it is the one struct of that name among the modules the file reaches through its imports' imports: a module that imports <code>mesh</code>, which imports <code>gpu</code>, may write <code>Shader</code> for gpu's. Only what the file reaches counts. A module that only the program (or another library) imports, and the program's own structs, are never candidates, so nothing an importer defines can make a library's bare name ambiguous or change which struct it names. Two reachable definitions are the same ambiguity error, <code>the modules 'gpu' and 'core' each define one</code>; importing the one you mean, or naming it qualified, is the fix.</li></ul>
 <p>Diagnostics spell a module's struct qualified (<code>expected *core.Shader, got *gpu.Shader</code>). Two modules defining a struct identically, field for field, still share one type. In the C a module's struct is <code>&lt;ns&gt;_&lt;Name&gt;</code> (<code>gpu_Shader</code>), its module's namespace as its functions carry it; the program's own structs keep their names, and so, in an <code>--emit=lib</code> build, does a struct its module exports, since that name is part of the library's ABI (see <a href="/Docs/emit-lib.html">emit-lib.md</a>). Messages and actors are still one namespace across modules.</p>
 <p><strong>An actor or a message is named qualified the same way</strong> in the actor forms (#3950): <code>spawn(notes.Notes())</code>, <code>ref ! notes.Hi {}</code>, <code>ref ? notes.Ping {}</code> and <code>try_send(ref, notes.Hi {})</code>, through an alias too (<code>import notes as n</code>, <code>spawn(n.Notes())</code>). So may a receive arm, <code>notes.Ping() -&gt; { ... }</code>, which matches as <code>Ping() -&gt;</code> does, and a reply, <code>reply notes.Pong { v: 9 }</code>, which gives the asker the reply's first field as <code>reply Pong { v: 9 }</code> does. The qualifier is held as a type's is (<code>unknown module 'chat' in the type 'chat.Notes'</code>, <code>module 'notes' has no type 'Bye'</code>); the bare names still work.</p>
 <h3 id="import-with-alias">Import with Alias</h3>
@@ -3802,7 +3802,7 @@ process_file(path: string) {
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.989 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.990 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>
