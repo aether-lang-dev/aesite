@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.998</span>
+      <span class="vtag">v0.999</span>
     </nav>
   </div>
 </header>
@@ -3377,7 +3377,7 @@ cv = span * 50 / 225000000          // 11, no warning</code></pre>
 <p>The report describes Aether's C output before the C compiler optimizes it. Explicit guards, read-only checks and checks inside foreign code are outside the counts.</p>
 <p>For a loop such as <code>for i in 0..xs.len { total = total + xs[i] }</code>, Aether can omit the index check. It also recognizes a saved local length and a <code>while i &lt; limit</code> loop with a nonnegative integer initializer just before it and <code>i = i + 1</code> as its final statement. On a fixed array it can prove constant offsets such as <code>words[i - 16]</code> when the loop starts at 16 and stops within the array.</p>
 <p>A limit or an index can be a <code>const</code>, an enum member or arithmetic over them and literals: <code>while i &lt; NMAX</code> over a <code>uint32[NMAX]</code> field is proven, and so is <code>v[NMAX - 1]</code>. A local or parameter named like the constant is not the constant.</p>
-<p>A two-sided guard such as <code>if i &gt;= 0 &amp;&amp; i &lt; xs.len { return xs[i] }</code> can prove the same fact. One condition can bound several indexes, in any order and beside other tests: <code>if i &gt;= 0 &amp;&amp; i &lt; xs.len &amp;&amp; j &gt;= 0 &amp;&amp; j &lt; xs.len</code> proves both <code>xs[i]</code> and <code>xs[j]</code>. A direct return can use a preceding guard that returns on failure, such as <code>if i &lt; 0 || i &gt;= xs.len { return 0 }</code>.</p>
+<p>A two-sided guard such as <code>if i &gt;= 0 &amp;&amp; i &lt; xs.len { return xs[i] }</code> can prove the same fact. One condition can bound several indexes, in any order and beside other tests: <code>if i &gt;= 0 &amp;&amp; i &lt; xs.len &amp;&amp; j &gt;= 0 &amp;&amp; j &lt; xs.len</code> proves both <code>xs[i]</code> and <code>xs[j]</code>. A guard that returns on failure, such as <code>if i &lt; 0 || i &gt;= xs.len { return 0 }</code> at the top level of a function body, bounds the statements after it, as long as none of them changes the index or the slice.</p>
 <p>An enforced <code>requires</code> bounds an index for the whole body, as long as the body never changes the index or the slice:</p>
 <pre><code>@checkfree
 swap(st: int[], a: int, b: int) -&gt; int requires a &gt;= 0 &amp;&amp; a &lt; st.len &amp;&amp; b &gt;= 0 &amp;&amp; b &lt; st.len {
@@ -3390,6 +3390,25 @@ swap(st: int[], a: int, b: int) -&gt; int requires a &gt;= 0 &amp;&amp; a &lt; s
 main() { println(swap([1, 2, 3], 0, 2)) }</code></pre>
 <pre><code>3</code></pre>
 <p>Disabling contracts with <code>--no-contracts</code> also disables proofs that depend on them.</p>
+<p>A view made with an explicit end, <code>s = (p as T[])[0..n]</code> or <code>[..n]</code>, has length <code>n</code>, so a guard or loop that bounds an index by that same <code>n</code> proves <code>s[i]</code>. The bound can be a constant (<code>c = (p as f32[])[0..16]</code> proves <code>c[15]</code>), a parameter the function never binds again, or a field of a struct-value parameter that nothing in the function writes (<code>b.count</code> for <code>b: Floats</code>, not <code>*Floats</code>, where a call could change it). A local is not enough: a loop can read it before the statement that binds it runs again. The view must be bound once, before the index and in a block around it, and used only for indexing and <code>.len</code>:</p>
+<pre><code>struct Floats {
+    data: ptr
+    count: int
+}
+
+at(b: Floats, i: int) -&gt; float {
+    if b.data == null || i &lt; 0 || i &gt;= b.count { return 0.0 }
+    s = (b.data as f32[])[0..b.count]
+    return s[i] as float
+}
+
+main() {
+    buf = make([]f32, 4)
+    buf[2] = 2.5 as f32
+    println(at(Floats { data: buf as ptr, count: 4 }, 2))
+}</code></pre>
+<pre><code>2.500000</code></pre>
+<p>Making the view still checks its range (<code>0 &lt;= n</code>), so the function does not satisfy <code>@checkfree</code>.</p>
 <p>Nested loops can combine bounds. For example, when <code>row</code> runs from 0 through 18 and <code>k</code> from 0 through 36, <code>row * 37 + k</code> fits an <code>int[703]</code>. For a fixed array, a loop starting at 0 with <code>i &lt; 24</code> and <code>i += 4</code> last visits 20, so offsets 0 through 3 all fit an <code>int[24]</code>. Changing the extent and limit to 22 leaves a partial final group, so the compiler keeps the check for <code>i + 3</code>.</p>
 <p>Aether checks the range and the element separately in <code>xs[2..5][i]</code>. When a guard or loop limits <code>i</code> to 0 through 2, only the range check remains. A short input still panics at <code>xs[2..5]</code>, and the range check still prevents the function from satisfying <code>@checkfree</code>.</p>
 <p>For a slice, divide its length by a positive literal to visit complete groups. This example ignores a trailing element and sums three pairs.</p>
@@ -3860,7 +3879,7 @@ process_file(path: string) {
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.998 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.999 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>
