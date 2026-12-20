@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.1004</span>
+      <span class="vtag">v0.1005</span>
     </nav>
   </div>
 </header>
@@ -1132,7 +1132,10 @@ extern other_c_function(s: string)         // ← still unwrapped (naive C contr
 <p><strong>When NOT to reach for it:</strong></p>
 <ul><li>The receiver is hand-written C that takes <code>const char*</code> and treats it as characters. Use bare <code>s: string</code> the auto-unwrap is doing the right thing, and the C must then never call the header helpers on it.</li><li>The receiver works on text content with no NULs. <code>strlen()</code> and the stored length agree, so either annotation works; bare is simpler.</li></ul>
 <p>What the receiving side sees for a <code>string</code> argument:</p>
-<div class="tw"><table><thead><tr><th>Param declaration</th><th>Call site emits</th><th>Receiver sees</th></tr></thead><tbody><tr><td><code>s: string</code></td><td><code>foo(aether_string_data(s))</code></td><td>unwrapped <code>const char*</code> (strlen-bounded)</td></tr><tr><td><code>s: @aether string</code></td><td><code>foo(s)</code></td><td>AetherString pointer with header, dispatches via <code>str_len</code></td></tr><tr><td><code>s: ptr</code></td><td><code>foo((void*)aether_string_data(s))</code></td><td>unwrapped characters as a <code>void*</code></td></tr><tr><td><code>s: @aether ptr</code></td><td><code>foo((void*)(s))</code></td><td>AetherString pointer as a <code>void*</code>; the receiver dispatches with <code>aether_string_data</code> / <code>aether_string_length</code></td></tr></tbody></table></div>
+<div class="tw"><table><thead><tr><th>Param declaration</th><th>Call site emits</th><th>Receiver sees</th></tr></thead><tbody><tr><td><code>s: string</code></td><td><code>foo(aether_string_data(s))</code></td><td>unwrapped <code>const char*</code> (strlen-bounded)</td></tr><tr><td><code>s: @aether string</code></td><td><code>foo(s)</code></td><td>AetherString pointer with header, dispatches via <code>str_len</code></td></tr></tbody></table></div>
+<p>The same holds for a slice. A bare <code>xs: int[]</code> parameter of an extern is C's <code>int*</code>, the elements alone; <code>xs: @aether int[]</code> passes the <code>AetherSlice</code> itself, pointer and length, as a call to an Aether function does. That is how the interface <code>ae</code> writes for a compiled Aether package declares an export taking a slice (#4100), so the export's bounds checks still see the length. Hand-written C that declares the parameter <code>AetherSlice</code> can take one the same way.</p>
+<p>| <code>s: ptr</code> | <code>foo((void*)aether_string_data(s))</code> | unwrapped characters as a <code>void*</code> |</p>
+<p>| <code>s: @aether ptr</code> | <code>foo((void*)(s))</code> | AetherString pointer as a <code>void*</code>; the receiver dispatches with <code>aether_string_data</code> / <code>aether_string_length</code> |</p>
 <p>A call through a typed function pointer (<code>f = p as fn(uint32, string) -&gt; int</code>, a <code>cb: fn(string) -&gt; int</code> parameter, or a <code>fn(...)</code>-typed struct field) unwraps a <code>string</code> argument the same way: <code>f(7, name)</code> emits <code>f(7, aether_string_data(name))</code>. A <code>ptr</code> parameter in the pointer's type passes the value as it is, for a callee that wants the header.</p>
 <p>A <code>string</code> a typed function pointer returns is the caller's, and the caller releases it once done (#2586). A pointer may point at an Aether function or at C, so the call decides at run time: an Aether function that hands over owned strings marks the one it returns, and the call takes a marked result as it is and copies any other (a literal or borrowed string an Aether function returned, or a C function's string). C's string is never freed, however its pointer arrived: cast from a raw <code>ptr</code> (<code>dl.symbol_raw(h, "strerror") as fn(int) -&gt; string</code>), a raw <code>ptr</code> passed for a typed parameter, an extern's result, a field of a struct laid over C memory or filled by C, an extern named as a value, or a pointer C passes to an Aether callback. An Aether function handed to C (by name, <code>as ptr</code>, through a typed local or parameter) is the function itself, so the string C gets back is an AetherString, as from any Aether function: C reads its text through <code>aether_string_data</code>. A fresh <code>string</code> argument to such a call is released after the call, as for any call: the function behind the pointer borrows it, and an Aether function that keeps it takes a reference of its own (<a href="/Docs/memory-management.html#values-the-program-owns">memory-management.md</a>); a C function behind the pointer takes it borrowed, as an extern's <code>string</code> parameter does.</p>
 <p>The regression range was v0.97.0 → v0.98.0 (the blanket auto-unwrap landed in v0.98.0); the <code>@aether</code> annotation restores the v0.97.0 behaviour for Aether-to-Aether crossings without re-breaking the v0.98.0 fix for naive C externs.</p>
@@ -1384,7 +1387,7 @@ server_get(raw, "/health", _h_health, 0)   // references ae_h_health</code></pre
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.1004 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.1005 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>
