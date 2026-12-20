@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.1005</span>
+      <span class="vtag">v0.1007</span>
     </nav>
   </div>
 </header>
@@ -3365,6 +3365,7 @@ Ada</code></pre>
 cv = span * 50 / 225000000          // 11, no warning</code></pre>
 <p>A <code>long</code> expression is folded in 64 bits the same way, exactly, so <code>9007199254740993 + 0</code> keeps its low bit, and past <code>LLONG_MAX</code> it wraps with <code>long constant expression overflows 64 bits and wraps to … at runtime</code>.</p>
 <p>The runtime is held to the same rule. Aether compiles to C, where signed overflow is <em>undefined behaviour</em> rather than a wrap, so every command line the toolchain uses to compile generated code carries <code>-fwrapv</code>: <code>ae run</code>, <code>ae build</code> at any optimisation level, the cross and wasm backends, and <code>ae cflags</code> for build systems that compile <code>aetherc</code> output themselves. Two's complement wrapping is the specified behaviour of <code>int</code>, not an artifact of the optimiser: an LCG, a hash, or a checksum written in Aether computes the same values on every target.</p>
+<p>Floats follow the same rule (#4092). Each operation is rounded on its own, as in Rust, Zig and Java: <code>a * b + c</code> rounds the product and then the sum, so <code>0.1 * 10.0 + -1.0</code> is <code>0</code> under <code>ae run</code> and <code>ae build</code>, GCC and Clang alike. C allows a compiler to contract the two into one fused multiply-add, and Clang does by default (folding it on constants even where the CPU has no FMA), so the same command lines carry <code>-ffp-contract=off</code>, and the generated C pins it for Clang with <code>#pragma STDC FP_CONTRACT OFF</code>. The fused result, <code>5.55e-17</code> here, is <code>math.fma(0.1, 10.0, -1.0)</code>: one rounding, asked for where it is wanted. A build can opt back into the compiler's fusion with <code>[build] cflags = "-ffp-contract=fast"</code>, and gives up the guarantee.</p>
 <p>Use <code>ae check file.ae</code> to see warnings without compiling. It skips codegen and linking, so iteration is much faster than <code>ae build</code>. The two run the same checks: every function of every module the file imports is type-checked, whether or not anything calls it (#2613), and each module may only use the modules it imports itself (#2614). <code>ae check lib/mylib/module.ae</code> checks one module on its own, under the namespace a build gives it (<code>mylib</code>, so its own <code>mylib.f()</code> resolves, #2631); building any program that imports it checks it just as strictly.</p>
 <hr>
 <h3 id="bounds-checks-by-source-line">Bounds checks by source line</h3>
@@ -3903,7 +3904,7 @@ process_file(path: string) {
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.1005 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.1007 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>
