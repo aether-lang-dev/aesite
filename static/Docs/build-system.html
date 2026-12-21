@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.1009</span>
+      <span class="vtag">v0.1010</span>
     </nav>
   </div>
 </header>
@@ -764,7 +764,8 @@ extern floatarr_get_unchecked(arr: ptr, i: int) -&gt; float @c_import</code></pr
     @source("../backend/aether_ui_win32.c")
     @link("-luser32 -lgdi32 -lgdiplus")
 }</code></pre>
-<p>A file named <code>.m</code> is compiled as Objective-C by the C compiler, from <code>@source</code> as from <code>--extra</code>. <code>@cflags</code> applies to the whole compile line, not one file. Clang ignores <code>-fobjc-arc</code> for C files, so the <code>.m</code> arm above needs no more than that.</p>
+<p>A file named <code>.m</code> is compiled as Objective-C by the C compiler, from <code>@source</code> as from <code>--extra</code>.</p>
+<p>A module's <code>@cflags</code>, and its <code>@pkg_config</code> packages' <code>--cflags</code> and defines, reach <strong>its own <code>@source</code> files</strong> and the program's generated C, which compiles every module's <code>@c_include</code> headers. They do not reach another module's <code>@source</code> files: the <code>-fobjc-arc</code> above compiles aether-ui's <code>.m</code> with ARC and leaves a manual retain/release <code>.m</code> of another module as it was written. When any module declares such flags, each module's <code>@source</code> files compile apart, with their own module's flags, and the link takes the objects; a program whose modules declare none compiles on one command as before. <code>--extra</code> and <code>extra_sources</code> files are the program's own: they compile with the program's flags, every module's included.</p>
 <h3 id="extra_sources-vs---extra"><code>extra_sources</code> vs <code>--extra</code></h3>
 <p>Both add C files to the build, they are additive when both are present. A path may contain spaces (<code>--extra "my dir/shim.c"</code>).</p>
 <div class="tw"><table><thead><tr><th></th><th><code>extra_sources</code> in <code>aether.toml</code></th><th><code>--extra file.c</code> CLI flag</th></tr></thead><tbody><tr><td><strong>Scope</strong></td><td>Always included for this binary</td><td>Per-invocation</td></tr><tr><td><strong>Good for</strong></td><td>C helpers your program always needs</td><td>Renderer backends, platform variants</td></tr><tr><td><strong>Works with</strong></td><td><code>ae build</code> and <code>ae run</code></td><td><code>ae build</code> and <code>ae run</code></td></tr></tbody></table></div>
@@ -1125,7 +1126,7 @@ make ae AETHER_ENABLE_LLM=<span class="num">1</span> \
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.1009 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.1010 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>
