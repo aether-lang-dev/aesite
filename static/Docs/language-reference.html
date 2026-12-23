@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.1017</span>
+      <span class="vtag">v0.1018</span>
     </nav>
   </div>
 </header>
@@ -1989,7 +1989,8 @@ main() {
     return a + b
 }</code></pre>
 <p><strong>Lowering</strong>:</p>
-<ul><li><code>requires &lt;expr&gt;</code> lowers to <code>if (!(&lt;expr&gt;)) aether_panic("precondition_violation: &lt;expr&gt; in &lt;fn&gt;");</code> emitted at function entry, after parameters are declared and before any user code runs. Parameters are in scope.</li><li><code>ensures &lt;expr&gt;</code> lowers to a pre-return wrapper <code>{ &lt;T&gt; result = &lt;return-expr&gt;; if (!(&lt;expr&gt;)) aether_panic("postcondition_violation: &lt;expr&gt; in &lt;fn&gt;"); return result; }</code> emitted before each <code>return</code> statement. The synthetic <code>result</code> local is the return value about to be returned and is scoped to the wrapper block; it shadows any outer <code>result</code>.</li></ul>
+<ul><li><code>requires &lt;expr&gt;</code> lowers to <code>if (!(&lt;expr&gt;)) aether_panic("precondition_violation: &lt;expr&gt; in &lt;fn&gt;");</code> emitted at function entry, after parameters are declared and before any user code runs. Parameters are in scope.</li><li><code>ensures &lt;expr&gt;</code> lowers to a pre-return wrapper <code>{ &lt;T&gt; returned = &lt;return-expr&gt;; { &lt;T&gt; result = returned; if (!(&lt;expr&gt;)) aether_panic("postcondition_violation: &lt;expr&gt; in &lt;fn&gt;"); } return returned; }</code> emitted before each <code>return</code> statement. <code>result</code> is the value about to be returned, and only the clause sees it: a parameter or local of the function's own named <code>result</code> keeps its value in the <code>return</code> and in its defers. In a <code>T!</code> function <code>result</code> is the value, and a failure forwarded from another call is not checked.</li></ul>
+<p><strong>Checking</strong>: a clause is type-checked as the body is, with <code>--no-contracts</code> too. It may name the parameters, <code>result</code> in an <code>ensures</code>, and what the file can name; a local of the body is an undefined variable there. Its expression is a <code>bool</code>, or a number or a pointer, which holds when it is not zero or null. A string, an optional or an enum member compares as it does in the body (<code>ensures result == "ok"</code>, <code>requires x != none</code>, <code>requires c == Red</code>).</p>
 <p>Clauses may appear in any number and order. Each is checked on its own, so the panic message names the predicate that failed, and the panic's stack trace names the call.</p>
 <p>A parameter may carry its precondition inline: <code>b: int where b != 0</code> is the same check as <code>requires b != 0</code>.</p>
 <h4 id="panic-categories">Panic categories</h4>
@@ -3917,7 +3918,7 @@ process_file(path: string) {
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.1017 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.1018 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>
