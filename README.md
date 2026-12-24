@@ -56,9 +56,11 @@ lesson's real output), so lessons, theory, and a sample run work on a static
 host such as GitHub Pages with no server.
 
 On load it probes `/healthz`. If a live `serve.ae` backend answers, Run
-executes whatever is in the editor against it; otherwise Run shows the
-precomputed output for the unedited lesson and points you at `ae run` for
-local execution. To target a backend on another origin, set its URL in the
+executes the editor contents. On a static host, each lesson shows its
+recorded output until the first edit. Save the edited file with **Save
+main.ae** and run `ae run main.ae` in its directory. Drafts survive
+lesson changes until the page reloads. The homepage links directly to
+the counter at `/repl.html#actors`. To target a backend on another origin, set its URL in the
 `<meta name="aesite-exec">` tag and allow CORS there.
 
 Regenerate lessons after editing `resources/lessons/`:

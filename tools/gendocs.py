@@ -660,7 +660,7 @@ PAGE = """<!doctype html>
       <a href="/Docs/architecture.html">Architecture</a>
     </div>
   </div>
-  <div class="wrap foot-note">A lot of AI/LLM use was key in the creation of all corners of this project. Each use was explicitly directed around pattern, language, framework and library ideals, and all of it sits on tiers of automated tests. The LLMs aced the job.</div>
+  <div class="wrap foot-note">Aether’s maintainers use AI tools throughout development. See the <a href="https://github.com/aether-lang-dev/aether/blob/main/CONTRIBUTING.md#review-process">review process</a>, <a href="https://github.com/aether-lang-dev/aether/actions">automated checks</a> and <a href="/Docs/performance-benchmarks.html">benchmark methods and results</a>.</div>
   <div class="wrap foot-legal"><span>MIT licensed &middot; compiles to C</span><span>aether-lang.dev</span></div>
 </footer>
 </body>
