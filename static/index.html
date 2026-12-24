@@ -586,7 +586,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <div class="hero-copy">
         <p class="eyebrow">The Aether programming language</p>
         <h1><span class="hl">Actors</span> that compile to C.</h1>
-        <p class="lede">Sending a message never takes a lock. Every pair of actors gets its own queue, and the scheduler moves the ones that talk most onto the same core.</p>
+        <p class="lede">Each actor owns its state and handles one message at a time. Send two updates to the same counter and it applies them in order. Give independent counters their own actors and they can run in parallel.</p>
         <p class="lede-2">No VM, no garbage collector. The output is C, built by the compiler you already have.</p>
         <div class="install">
           <div class="install-row">
@@ -594,11 +594,11 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
             <code id="cmd">curl -fsSL https://aether-lang.dev/install.sh | sh</code>
             <button class="cpy" data-copy="curl -fsSL https://aether-lang.dev/install.sh | sh" aria-label="Copy install command">Copy</button>
           </div>
-          <p class="install-note">Needs only a C compiler. Or <a href="/Docs/getting-started.html">grab a prebuilt binary</a>.</p>
+          <p class="install-note">Linux, macOS and FreeBSD &middot; <a href="/Docs/getting-started.html#windows">Windows installation</a></p>
         </div>
         <div class="cta">
-          <a class="btn btn-red" href="/repl.html">See it running &rsaquo;</a>
-          <a class="btn btn-ghost" href="/Docs/getting-started.html">Read the docs</a>
+          <a class="btn btn-red" href="/repl.html#actors">Explore the counter &rsaquo;</a>
+          <a class="btn btn-ghost" href="/Docs/build-a-service.html">Build a service</a>
         </div>
       </div>
       <div class="panel term">
@@ -631,15 +631,15 @@ count = 42</div>
   <section class="feature alt">
     <div class="wrap">
       <h2 class="center-h">Inside the scheduler.</h2>
-      <p class="center-sub">Actors are not threads. The runtime pins one scheduler thread per core and moves actors between them to keep every message on the fastest path.</p>
+      <p class="center-sub">A scheduler thread can run many actors. The runtime moves actors between cores as the workload changes.</p>
       <div class="mech">
         <div class="mech-item">
-          <div class="mech-k">Per-pair queues</div>
-          <p>Each sender and receiver pair gets its own single-producer, single-consumer queue, so two senders never contend for the same slot.</p>
+          <div class="mech-k">Queues between cores</div>
+          <p>Each pair of scheduler cores has a queue in each direction. One core writes to the queue and the other reads from it.</p>
         </div>
         <div class="mech-item">
           <div class="mech-k">Cache-line padded</div>
-          <p>Head and tail sit on separate 64-byte lines, so the sending core and the receiving core never invalidate each other's cache.</p>
+          <p>Keeping the queue’s read and write positions on separate cache lines reduces contention between the two cores.</p>
         </div>
         <div class="mech-item">
           <div class="mech-k">Work stealing</div>
@@ -650,15 +650,15 @@ count = 42</div>
           <p>Actors that message each other often get moved onto the same core, where the handoff becomes a direct write.</p>
         </div>
       </div>
-      <p class="mech-note">The compiler knows the scheduler is there. A loop that fans out messages is batched and sorted by target core, and a message carrying a single scalar rides in a register instead of the heap.</p>
+      <p class="mech-note">See how these choices affect <a href="/Docs/performance-benchmarks.html">throughput, CPU time and memory</a> across five message patterns.</p>
     </div>
   </section>
 
   <section class="feature">
     <div class="wrap feature-grid">
       <div class="feature-text">
-        <h2>Lock striping, without the locks.</h2>
-        <p>One actor owning hot state serializes every access. That is the single-mutex trap wearing a different hat. Spawn several shards instead, route each key to one of them, and operations on different keys land in different mailboxes on different cores.</p>
+        <h2>One owner per key.</h2>
+        <p>Route each key to a single actor. Updates to that key stay in order while independent shards can run on different cores. A busy key can still fill a queue. See <a href="/Docs/actor-concurrency.html#a-bounded-mailbox">how to bound a mailbox</a> and handle a refused send.</p>
         <p class="muted-p"><code>?</code> asks and waits for the answer, <code>reply</code> sends it back. Both are language syntax, not a library on top.</p>
       </div>
       <div class="panel term">
@@ -770,7 +770,7 @@ q = <span class="fn">safe_divide</span>(<span class="num">10</span>, <span class
       <div class="feature-text">
         <h2>The reverse proxy ships with the language.</h2>
         <p>Three weighted upstreams, health probes every five seconds, and a breaker that opens after five consecutive failures. The same file adds an LRU response cache, per-upstream rate limiting, retries with jittered backoff, and a Prometheus endpoint.</p>
-        <p class="muted-p">No framework, no sidecar. All of it is <code>std.http.proxy</code>, and the example is <a href="https://github.com/aether-lang-dev/aether/blob/main/examples/stdlib/http-reverse-proxy-pool-dsl.ae">in the repo</a>.</p>
+        <p class="muted-p">Build a reverse proxy with <code>std.http.proxy</code>. The <a href="https://github.com/aether-lang-dev/aether/blob/main/examples/03-std/08-proxy-pool.ae">runnable pool example</a> starts its own local backends.</p>
       </div>
       <div class="panel term">
         <div class="term-bar"><span class="file">http-reverse-proxy-pool-dsl.ae</span></div>
@@ -877,7 +877,7 @@ q = <span class="fn">safe_divide</span>(<span class="num">10</span>, <span class
       <a href="/Docs/architecture.html">Architecture</a>
     </div>
   </div>
-  <div class="wrap foot-note">A lot of AI/LLM use was key in the creation of all corners of this project. Each use was explicitly directed around pattern, language, framework and library ideals, and all of it sits on tiers of automated tests. The LLMs aced the job.</div>
+  <div class="wrap foot-note">Aether’s maintainers use AI tools throughout development. See the <a href="https://github.com/aether-lang-dev/aether/blob/main/CONTRIBUTING.md#review-process">review process</a>, <a href="https://github.com/aether-lang-dev/aether/actions">automated checks</a> and <a href="/Docs/performance-benchmarks.html">benchmark methods and results</a>.</div>
   <div class="wrap foot-legal"><span>MIT licensed &middot; compiles to C</span><span>aether-lang.dev</span></div>
 </footer>
 

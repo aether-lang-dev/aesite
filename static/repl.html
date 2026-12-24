@@ -276,7 +276,9 @@ pre.code{background:var(--bg-3);border:1px solid var(--line);border-radius:8px;p
 .editwrap pre,.editwrap textarea{margin:0;padding:18px 20px;font-family:var(--mono);font-size:13.4px;line-height:1.7;letter-spacing:0;tab-size:4;white-space:pre;overflow:auto;border:0}
 .editwrap pre{position:absolute;inset:0;pointer-events:none;color:var(--ink);z-index:0;margin:0}
 .editwrap textarea{position:relative;z-index:1;width:100%;height:100%;min-height:200px;background:transparent;color:transparent;caret-color:var(--red);resize:vertical;outline:none}
-.runbar{display:flex;align-items:center;gap:14px;padding:12px 20px;border-top:1px solid var(--line);background:var(--bg-2)}
+.runbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 20px;border-top:1px solid var(--line);background:var(--bg-2)}
+.runbar .hint{flex-basis:100%;order:1}
+.output{overflow-wrap:anywhere}
 .run{font-family:var(--mono);font-size:13px;background:var(--red);color:#fff;border:0;border-radius:6px;padding:9px 18px;cursor:pointer;transition:.15s}
 .run:hover{background:var(--red-hi)}
 .run:disabled{opacity:.55;cursor:default}
@@ -588,12 +590,13 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
         <textarea id="ed" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Aether code editor"></textarea>
       </div>
       <div class="runbar">
-        <button class="run" id="run">Show output</button>
+        <button class="run" id="run" hidden disabled>Restore example</button>
+        <button class="ghostbtn" id="save" disabled>Save main.ae</button>
         <button class="ghostbtn" id="copy" title="Copy code to clipboard">Copy</button>
-        <span class="hint" id="mode"></span>
+        <span class="hint" id="mode">Recorded output for the original example. Save edits to run them locally.</span>
         <span class="lnav"><button id="prev">&larr; prev</button><button id="next">next &rarr;</button></span>
       </div>
-      <div class="output" id="out"><span class="op">&gt;</span> <span class="muted">press Run</span></div>
+      <div class="output" id="out" role="status">Loading examples…</div>
     </div>
   </div>
 </main>
@@ -626,7 +629,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/Docs/architecture.html">Architecture</a>
     </div>
   </div>
-  <div class="wrap foot-note">A lot of AI/LLM use was key in the creation of all corners of this project. Each use was explicitly directed around pattern, language, framework and library ideals, and all of it sits on tiers of automated tests. The LLMs aced the job.</div>
+  <div class="wrap foot-note">Aether’s maintainers use AI tools throughout development. See the <a href="https://github.com/aether-lang-dev/aether/blob/main/CONTRIBUTING.md#review-process">review process</a>, <a href="https://github.com/aether-lang-dev/aether/actions">automated checks</a> and <a href="/Docs/performance-benchmarks.html">benchmark methods and results</a>.</div>
   <div class="wrap foot-legal"><span>MIT licensed &middot; compiles to C</span><span>aether-lang.dev</span></div>
 </footer>
 
@@ -658,54 +661,83 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
   var ed=document.getElementById("ed"),hlEl=document.getElementById("hl"),out=document.getElementById("out"),
       ttl=document.getElementById("ttl"),thy=document.getElementById("thy"),lessonsEl=document.getElementById("lessons"),
       runBtn=document.getElementById("run"),copyBtn=document.getElementById("copy"),modeEl=document.getElementById("mode");
-  var lessons=[],cur=1,LIVE=false;
+  var lessons=[],cur=1,LIVE=false,revision=0,drafts={};
+  var saveBtn=document.getElementById("save");
 
   function paint(){hlEl.innerHTML=hi(ed.value)+"\n";hlEl.scrollTop=ed.scrollTop;hlEl.scrollLeft=ed.scrollLeft;}
   function setActive(n){[].forEach.call(lessonsEl.querySelectorAll("button"),function(b){b.classList.toggle("on",+b.dataset.n===n);});}
   function starter(n){return ((lessons[n-1]||{}).starter_code||"").replace(/\s+$/,"");}
   function edited(){return ed.value.replace(/\s+$/,"")!==starter(cur);}
   function lines(t,cls){return t.split("\n").map(function(l){return '<span class="op">&gt;</span> '+(cls?'<span class="'+cls+'">'+esc(l)+'</span>':esc(l));}).join("\n");}
-  function resetOut(){out.innerHTML='<span class="op">&gt;</span> <span class="muted">press Run</span>';}
+  function resetOut(){
+    revision++;
+    if(!lessons.length)return;
+    runBtn.disabled=false;
+    runBtn.hidden=!LIVE&&!edited();
+    if(LIVE)out.textContent="Press Run to execute the code above.";
+    else {
+      staticRun();
+    }
+  }
 
   function load(n){
+    if(!lessons[n-1])return;
     cur=n;setActive(n);
     var L=lessons[n-1]||{};
     ttl.textContent=L.title||("Lesson "+n);
     thy.innerHTML=L.theory||"";
-    ed.value=(L.starter_code||"").replace(/\s+$/,"")+"\n";
+    ed.value=n in drafts?drafts[n]:starter(n)+"\n";
+    saveBtn.disabled=false;
     paint();resetOut();
   }
 
   function liveRun(){
+    var request=++revision;
     runBtn.disabled=true;
     out.innerHTML='<span class="op">&gt;</span> <span class="muted">running&hellip;</span>';
     fetch(ORIGIN+"/api/exec",{method:"PUT",headers:{"Content-Type":"text/plain"},body:ed.value})
       .then(function(r){if(!r.ok)throw 0;return r.json();})
       .then(function(d){
+        if(request!==revision)return;
         var t=((d.stdout||"")+(d.stderr||"")).replace(/\s+$/,"");
         out.innerHTML=t?lines(t):'<span class="op">&gt;</span> <span class="muted">(no output)</span>';
       })
-      .catch(function(){out.innerHTML='<span class="op">&gt;</span> <span class="err">could not reach the Aether backend</span>';})
-      .finally(function(){runBtn.disabled=false;});
+      .catch(function(){if(request===revision)out.textContent="Cannot reach the compiler. Save main.ae and run it locally with ae run main.ae.";})
+      .finally(function(){if(request===revision)runBtn.disabled=false;});
   }
 
   function staticRun(){
     var L=lessons[cur-1]||{};
     if(!edited()&&L.expected_output!=null){
-      out.innerHTML=lines(L.expected_output)+'\n<span class="op">&gt;</span> <span class="muted">real output, captured by running this example with ae</span>';
+      out.innerHTML=lines(L.expected_output);
     }else{
-      out.innerHTML='<span class="op">&gt;</span> <span class="muted">Your edits run locally. Copy the code, then:</span>\n'
-        +'<span class="op">&gt;</span> ae run main.ae';
+      out.innerHTML='Save main.ae, then open a terminal in the download folder.\n'
+        +'<span class="op">$</span> ae run main.ae\n<a href="/Docs/getting-started.html">Install Aether</a>';
     }
   }
 
-  function run(){ if(LIVE) liveRun(); else staticRun(); }
+  function run(){
+    if(LIVE)liveRun();
+    else if(edited()){
+      if(!confirm("Discard your edits to this example?"))return;
+      delete drafts[cur];load(cur);
+    }else staticRun();
+  }
+
+  saveBtn.onclick=function(){
+    var link=document.createElement("a");
+    link.href=URL.createObjectURL(new Blob([ed.value],{type:"text/plain;charset=utf-8"}));
+    link.download="main.ae";
+    link.click();
+    setTimeout(function(){URL.revokeObjectURL(link.href);},30000);
+  };
 
   function copy(){
     var t=ed.value;
     function done(){copyBtn.textContent="Copied";setTimeout(function(){copyBtn.textContent="Copy";},1200);}
-    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done,done);}
-    else{ed.select();try{document.execCommand("copy");}catch(e){}done();}
+    function manual(){ed.select();copyBtn.textContent="Select Copy";setTimeout(function(){copyBtn.textContent="Copy";},2000);}
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done,manual);}
+    else manual();
   }
 
   function buildButtons(){
@@ -724,11 +756,12 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       if(t) t.textContent='Playground';
       document.title='Playground \u00b7 Aether';
     }else{
-      modeEl.innerHTML='real output, captured by running each example with ae';
+      modeEl.textContent="Recorded output for the original example. Save edits to run them locally.";
     }
+    resetOut();
   }
 
-  ed.addEventListener("input",paint);
+  ed.addEventListener("input",function(){drafts[cur]=ed.value;paint();resetOut();});
   ed.addEventListener("scroll",function(){hlEl.scrollTop=ed.scrollTop;hlEl.scrollLeft=ed.scrollLeft;});
   runBtn.onclick=run;copyBtn.onclick=copy;
   document.getElementById("prev").onclick=function(){load(cur>1?cur-1:lessons.length);};
@@ -736,9 +769,10 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
 
   // Load lessons (static, works with no server), then probe for a live backend.
   fetch("lessons.json").then(function(r){return r.json();}).then(function(d){
-    lessons=d;buildButtons();load(1);
+    lessons=d;buildButtons();load(location.hash==="#actors"?3:1);
   }).catch(function(){
     lessonsEl.innerHTML+='<div class="lh" style="color:var(--c-kw)">lessons unavailable</div>';
+    out.innerHTML='Examples unavailable. <a href="https://github.com/aether-lang-dev/aether/tree/main/examples">Browse the source on GitHub</a>.';
   });
   fetch(ORIGIN+"/healthz").then(function(r){LIVE=r.ok;}).catch(function(){LIVE=false;}).finally(setMode);
 })();
