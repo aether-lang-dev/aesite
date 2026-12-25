@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.1027</span>
+      <span class="vtag">v0.1030</span>
     </nav>
   </div>
 </header>
@@ -709,13 +709,12 @@ main() {
         exit(<span class="num">1</span>)
     }
 }</code></pre>
-<pre><code>ae run &amp;
-curl http://<span class="num">127.0</span>.<span class="num">0.1</span>:<span class="num">8080</span>/health     <span class="com"># ok</span>
-kill %<span class="num">1</span>                               <span class="com"># stops the server</span></code></pre>
-<p>The server prints <code>Server running at http://127.0.0.1:8080</code> when it is ready. In PowerShell, run <code>ae run</code> in one window and <code>curl.exe</code> in another (PowerShell 5.1's <code>curl</code> is <code>Invoke-WebRequest</code>), and stop the server with Ctrl+C.</p>
+<p>Run <code>ae run</code> in the project directory. Wait for <code>Server running at http://127.0.0.1:8080</code> before sending a request. In a second terminal, check the endpoint. In Windows PowerShell 5.1, use <code>curl.exe</code> for each <code>curl</code> command in this guide.</p>
+<pre><code>curl http://<span class="num">127.0</span>.<span class="num">0.1</span>:<span class="num">8080</span>/health     <span class="com"># ok</span></code></pre>
+<p>Press Ctrl+C in the first terminal to free port 8080 for the next step.</p>
 <p><code>server_set_host</code> keeps the service on this machine. Leave it out, and the server listens on every interface, which a service exposed on purpose wants and a development copy does not.</p>
 <h2 id="3-state-in-an-actor">3. State in an actor</h2>
-<p>The notes live in an actor. It handles one message at a time, so two requests that add a note at once cannot lose one, and no lock is written. A handler reaches the actor through <code>ud</code>, the per-route pointer each route passes back to its handler (<a href="/Docs/http-handler-context.html">handler context</a>), and asks it with <code>?</code>, so the response waits for the actor's answer:</p>
+<p>The notes live in an actor. It handles one message at a time, so two requests can update the same list without taking a lock in the handler. A handler reaches the actor through <code>ud</code>, the per-route pointer each route passes back to its handler (<a href="/Docs/http-handler-context.html">handler context</a>), and asks it with <code>?</code>, so the response waits for the actor's answer:</p>
 <pre><code><span class="kw">import</span> std.http
 <span class="kw">import</span> std.json
 <span class="kw">import</span> std.<span class="fn">string</span>
@@ -799,17 +798,17 @@ main() {
         exit(<span class="num">1</span>)
     }
 }</code></pre>
-<pre><code>ae run &amp;
-curl -X POST --data <span class="str">"buy milk"</span> http://<span class="num">127.0</span>.<span class="num">0.1</span>:<span class="num">8080</span>/notes       <span class="com"># note 1</span>
+<p>Replace <code>src/main.ae</code> with the program above. Start it with <code>ae run</code> and wait for the server to start. Use the second terminal again.</p>
+<pre><code>curl -X POST --data <span class="str">"buy milk"</span> http://<span class="num">127.0</span>.<span class="num">0.1</span>:<span class="num">8080</span>/notes       <span class="com"># note 1</span>
 curl -X POST --data <span class="str">"call the bank"</span> http://<span class="num">127.0</span>.<span class="num">0.1</span>:<span class="num">8080</span>/notes  <span class="com"># note 2</span>
 curl -i -X POST --data <span class="str">"  "</span> http://<span class="num">127.0</span>.<span class="num">0.1</span>:<span class="num">8080</span>/notes          <span class="com"># HTTP/1.1 400 Bad Request</span>
-curl http://<span class="num">127.0</span>.<span class="num">0.1</span>:<span class="num">8080</span>/notes                                 <span class="com"># ["buy milk","call the bank"]</span>
-kill %<span class="num">1</span></code></pre>
+curl http://<span class="num">127.0</span>.<span class="num">0.1</span>:<span class="num">8080</span>/notes                                 <span class="com"># ["buy milk","call the bank"]</span></code></pre>
+<p>Stop the server with Ctrl+C. Restart it and repeat the GET request. The result is <code>[]</code> because the notes lived in the previous actor's memory. Stop the server again before continuing.</p>
 <p>Three choices in it are worth keeping:</p>
 <ul><li><strong>A 201 means the actor confirmed the write.</strong> A send returns immediately. An <a href="/Docs/language-reference.html#ask-pattern-request-reply">ask with two results</a> gives the reply and an error string. If the actor dies or the ask times out, both handlers return 503. With only one result, a missing reply would look like note number zero or an empty response. A timeout leaves the write's outcome uncertain, so retrying it could add the note twice.</li><li><strong>A bad request is answered, not crashed on.</strong> An empty note gets a 400 and a reason.</li><li><strong>The JSON array belongs to the actor.</strong> It is built in the actor's <code>state</code> and only the actor touches it; <code>json.encode</code> gives the handler a string of its own.</li></ul>
 <h2 id="4-a-test">4. A test</h2>
 <p>A test starts the same server on a free port (0), in the background, and calls it. The last case ends the actor while the HTTP server is still listening. The client should see 503 for both reads and writes. <code>std.spec</code> groups the cases and gives <code>ae test</code> its verdict.</p>
-<p>In the project, the actor and the handlers move to a module, say <code>lib/notes/module.ae</code>, which <code>src/main.ae</code> and <code>tests/notes_test.ae</code> both import; the page keeps them in one file so CI can run it whole. The notes test replaces the <code>tests/main_test.ae</code> that <code>ae init</code> wrote, so delete that one. Its types are named qualified (<code>heap.new(notes.App)</code>), its actor and messages too: <code>spawn(notes.Notes())</code>, <code>n ! notes.Add { ... }</code>, <code>n ? notes.ListNotes {}</code>.</p>
+<p>Replace the contents of <code>tests/main_test.ae</code> with the following program. Leave <code>src/main.ae</code> in place. The test starts its own server and includes a copy of the handlers. Run <code>ae run tests/main_test.ae</code> from the project directory to see the four individual results below.</p>
 <pre><code>import std.actors
 import std.http
 import std.json
@@ -935,7 +934,8 @@ main() {
     ✓ reports a missing actor on writes and reads
 
   4 passing</code></pre>
-<p><code>ae test</code> in the project runs every <code>*_test.ae</code> under <code>tests/</code>. Before trusting a case, break the code it tests (drop the empty-note check) and watch it fail (<a href="/Docs/testing.html">testing</a>).</p>
+<p>Run <code>ae test</code> to check every <code>*_test.ae</code> under <code>tests/</code>. It reports one passing file for the four cases above. To check the test itself, remove the empty-note check in <code>tests/main_test.ae</code>, run the tests again and restore the check.</p>
+<p>Before extending the service, move the actor, messages and handlers to <code>lib/notes/module.ae</code> and import <code>notes</code> from both programs so the tests exercise the same code you ship. Use qualified names such as <code>heap.new(notes.App)</code> and <code>spawn(notes.Notes())</code>. See <a href="/Docs/testing.html">testing</a>.</p>
 <p>The actor holds the notes in memory. A new instance starts empty. The next step shows how to restrict file access. A durable service also needs to save and restore the notes and decide when to acknowledge a write. If clients retry writes after a timeout, give each request an ID so the service can recognize a duplicate.</p>
 <h2 id="5-a-sandbox-for-what-it-writes">5. A sandbox for what it writes</h2>
 <p>To keep the notes, the service writes them to <code>data/notes.json</code>. The write runs under a sandbox that grants writes under <code>data/</code> and nothing else, so a path built wrongly (here, on purpose) is refused instead of writing somewhere it should not:</p>
@@ -994,7 +994,7 @@ ae checksec target/main       <span class="com"># the hardening the binary carri
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.1027 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.1030 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>

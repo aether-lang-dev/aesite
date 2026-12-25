@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.1027</span>
+      <span class="vtag">v0.1030</span>
     </nav>
   </div>
 </header>
@@ -791,7 +791,8 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
 <p>The receiver's own definitions interpret the payload, as its dispatch does, so a message is released as the program that defined it lays it out. A <code>ptr</code> field owns nothing (R4), so a buffer sent with <code>move</code> in one and dropped undelivered is not freed; a field of an owned type (<code>type Buf = owned ptr drop bytes.free</code>, #3142) is, by this same release, and a handler that binds such a field takes it out of the message, so the release after the handler finds nothing left of it. A message sent through a C <code>AetherActorRef</code> whose actor was released has only its payload freed, since the block may hold another actor by then, whose definitions need not be the sender's.</p>
 <h3 id="asking">Asking</h3>
 <p>An ask (<code>actor ? Msg {}</code>) sends its message with a reply slot (<code>Message._reply_slot</code>) and blocks on the slot until the handler's <code>reply</code> fills it or the timeout passes. When no reply can come, the slot says why and the asker returns at once, not at the timeout (#3151):</p>
-<ul><li>an ask to an actor that is already dead (panicked or released) is not sent;</li><li>an ask whose message is dropped undelivered (its target died or was released on the way, or the mailbox it waited in was drained at the death) fails as dead;</li><li>an ask whose handler panics with it in hand fails from the step's panic barrier as "died before it replied";</li><li>an ask whose handler returns without replying fails when its step ends, as "returned without replying";</li><li>an ask with no memory to make it (its reply slot, or the copy of its message) fails at once and sends nothing (#3387): no state of the thread or of its core is left set, and inside a library call the call ends with <code>AETHER_OUT_OF_MEMORY</code>.</li></ul>
+<ul><li>an ask to an actor that is already dead (panicked or released) is not sent;</li><li>an ask whose message is dropped undelivered (its target died or was released on the way, or the mailbox it waited in was drained at the death) fails as dead;</li><li>an ask whose handler panics with it in hand fails from the step's panic barrier as "died before it replied";</li><li>an ask whose handler returns without replying fails when its step ends, as "returned without replying";</li><li>if the runtime cannot allocate the reply slot or copy the request, it sends nothing and restores the thread and core state (#3387).</li><li>if the runtime cannot copy the reply, the handler may already have changed the actor's state. The runtime releases the undelivered reply.</li></ul>
+<p>In either case, <code>value, err = actor ? Msg {}</code> reports <code>out of memory</code>, and a library call ends with <code>AETHER_OUT_OF_MEMORY</code>. Retrying an increment on that error alone can count it twice. If you need to retry, give the request an ID and have the actor recognize repeats.</p>
 <p>The slot rides in the ask's own message, which the ask builds itself (#3395). It is never handed to the send through the thread: the send can step its target inline, and a message that handler sends carries no slot.</p>
 <p>The ask a handler holds is part of its thread's step context, with the actor stepping. A step can run inside another (a send steps an idle actor of the same core inline, and a cooperative ask polls until its reply), so each step starts with no ask of its own and gives the enclosing step its context back when it ends: a handler that sends, or asks, before it replies still answers its own asker. The ask is one part of a step's context ("The delivery contract", item 5, has the rest).</p>
 <p><code>v, err = actor ? Msg {}</code> reads the reason (the language reference's Ask Pattern lists them); <code>v = actor ? Msg {}</code> gives the reply type's zero value for any of them, as it does at a timeout.</p>
@@ -858,7 +859,8 @@ Stack trace (most recent call first):
   0: math.safe_divide
   1: calculate_value
   2: main</code></pre>
-<p>The trace is captured at the call site (codegen wires <code>aether_panic_capture_stack</code> in front of every <code>panic</code> it lowers) so the user's caller frames survive <code>-O2</code> tail-call optimisation. Symbols starting with <code>aether_</code> are pretty-printed back to their dotted Aether names, <code>aether_std_string_concat</code> reads as <code>std.string.concat</code>. User-code symbols pass through verbatim.</p>
+<p>The trace is captured at the call site (codegen wires <code>aether_panic_capture_stack</code> in front of every <code>panic</code> it lowers) so the user's caller frames survive <code>-O2</code> tail-call optimisation. Symbols starting with <code>aether_</code> are pretty-printed back to their dotted Aether names, <code>aether_std_string_concat</code> reads as <code>std.string.concat</code>. User-code symbols pass through verbatim, without what the compiler adds to a copy of a function (<code>fib__aether_body</code> reads as <code>fib</code>).</p>
+<p>On Linux and FreeBSD the names come from the program's symbol table, which has every function. A stripped program (<code>ae build --size</code>) has only its dynamic symbols: a frame of an imported function, or of the body of a recursive one, has no name there.</p>
 <p>The trace is <strong>best-effort diagnostic info</strong>. Under <code>-O2</code>, function inlining can fuse callers into one frame; a panic deep inside a chain of small helpers may show only <code>main</code>. For richer development-time traces, build with <code>ae build --quick</code>, which compiles at <code>-O0 -g</code> instead of the default <code>-O2</code>; the per-call frames return.</p>
 <p>To suppress the trace block entirely (useful for tests that diff stderr line-for-line), set <code>AETHER_STACK_TRACE=0</code> in the environment. The reason line still prints.</p>
 <p>Available on glibc-Linux and macOS today (uses <code>&lt;execinfo.h&gt;</code> <code>backtrace()</code> from libc proper, no extra link dependency). On musl, Windows, Emscripten, and freestanding targets the trace block is skipped, <code>panic</code>/<code>try</code>/<code>catch</code> themselves still work.</p>
@@ -937,7 +939,7 @@ Stack trace (most recent call first):
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.1027 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.1030 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>
