@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.1034</span>
+      <span class="vtag">v0.1035</span>
     </nav>
   </div>
 </header>
@@ -688,12 +688,12 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
 <h2 id="quick-reckoner-llm-cheat-sheet">Quick reckoner (LLM cheat-sheet)</h2>
 <p>Two <strong>independent</strong> axes describe every trailing-block usage:</p>
 <p><strong>Axis 1, Trailing-block form (what the <em>caller</em> writes after <code>)</code>):</strong></p>
-<div class="tw"><table><thead><tr><th>Form</th><th>Syntax</th><th>Runs</th><th>Captures</th></tr></thead><tbody><tr><td><strong>Immediate</strong></td><td><code>func() { body }</code></td><td>Inline, as DSL structure</td><td>Sees enclosing scope directly (it's just inline code)</td></tr><tr><td><strong>Closure (parameterised)</strong></td><td><code>func() \|x\| { body }</code> or <code>\|x\| -&gt; expr</code></td><td>Later, when invoked via <code>call(...)</code></td><td>Explicit parameters; captures enclosing locals by value</td></tr><tr><td><strong>Callback</strong></td><td><code>func() callback { body }</code> (optionally <code>callback \|x\|</code> or <code>callback \|x\| -&gt; expr</code>)</td><td>Later, when invoked via <code>call(...)</code></td><td>Implicit capture of enclosing-scope locals (closure with no required params)</td></tr><tr><td><strong>Quote</strong></td><td><code>func() quote \| x: T \| { body }</code> (or <code>quote -&gt; expr</code>, <code>quote { body }</code>)</td><td>Never: the function receives a tree describing the body (<a href="/Docs/quote.html">quote.md</a>)</td><td>Each enclosing variable read is a capture whose cell is the variable itself</td></tr></tbody></table></div>
+<div class="tw"><table><thead><tr><th>Form</th><th>Syntax</th><th>Runs</th><th>Captures</th></tr></thead><tbody><tr><td><strong>Immediate</strong></td><td><code>func() { body }</code></td><td>Inline, as DSL structure</td><td>Sees enclosing scope directly (it's just inline code)</td></tr><tr><td><strong>Closure (parameterised)</strong></td><td><code>func() \|x\| { body }</code> or <code>\|x\| -&gt; expr</code></td><td>Later, when invoked via <code>call(...)</code></td><td>Explicit parameters; captures enclosing locals: shared when a closure sets one, copied when they are only read</td></tr><tr><td><strong>Callback</strong></td><td><code>func() callback { body }</code> (optionally <code>callback \|x\|</code> or <code>callback \|x\| -&gt; expr</code>)</td><td>Later, when invoked via <code>call(...)</code></td><td>Implicit capture of enclosing-scope locals (closure with no required params)</td></tr><tr><td><strong>Quote</strong></td><td><code>func() quote \| x: T \| { body }</code> (or <code>quote -&gt; expr</code>, <code>quote { body }</code>)</td><td>Never: the function receives a tree describing the body (<a href="/Docs/quote.html">quote.md</a>)</td><td>Each enclosing variable read is a capture whose cell is the variable itself</td></tr></tbody></table></div>
 <p><strong>Axis 2, Trailing-block-accepting function (what the <em>definition</em> declares):</strong></p>
 <div class="tw"><table><thead><tr><th>Flavour</th><th>Definition</th><th>Order</th><th>Block provides</th><th>Function provides</th></tr></thead><tbody><tr><td><strong>Regular</strong></td><td>plain <code>func(...)</code> (often <code>_ctx: ptr</code> for auto-injection)</td><td>Function first, then block</td><td>Decoration / children</td><td>The container/value to fill</td></tr><tr><td><strong>Builder</strong></td><td><code>builder func(...)</code> (optionally <code>with &lt;factory&gt;</code> for the config object)</td><td><strong>Block first</strong>, then function</td><td>Configuration (a config object filled via setter calls)</td><td>The action that uses the filled config</td></tr></tbody></table></div>
 <p><strong>The axes multiply.</strong> Any of the three forms that run (immediate, closure, callback) on the call side can target either flavour on the definition side, giving six legal combinations. Builder is not a trailing-block form. It's a function-side contract that any of those three forms can attach to. The fourth form, <code>quote</code>, is outside the second axis: its block never runs, and the function (whose last parameter is a <code>quote.Tree</code>) reads it as a tree instead (<a href="#quote-blocks-code-as-data">Quote blocks</a>, <a href="/Docs/quote.html">quote.md</a>).</p>
 <p><strong>Related supporting machinery (covered later):</strong></p>
-<ul><li><strong>Builder context stack</strong> (<code>_ctx: ptr</code> auto-injection, <code>builder_context()</code>, <code>_aether_ctx_push/pop</code>) wires parents to children automatically inside Immediate trailing blocks.</li><li><strong>Block-receiver scoping</strong>, <code>receiver.method(...) { body }</code> falls back through <code>&lt;receiver&gt;_&lt;name&gt;</code> for bare-name calls inside <code>body</code>.</li><li><strong>Ref cells</strong> (<code>ref(v)</code> / <code>ref_get</code> / <code>ref_set</code>), shared mutable state for closures (which otherwise capture by value).</li><li><strong>Boxed closures</strong> (<code>box_closure</code> / <code>unbox_closure</code>), heap-allocate a closure so it can be stored in <code>std.list</code> / struct fields.</li><li><strong><code>fn</code> type</strong>, the parameter type for "this function takes a closure"; invoked with <code>call(fn_var, args...)</code>.</li></ul>
+<ul><li><strong>Builder context stack</strong> (<code>_ctx: ptr</code> auto-injection, <code>builder_context()</code>, <code>_aether_ctx_push/pop</code>) wires parents to children automatically inside Immediate trailing blocks.</li><li><strong>Block-receiver scoping</strong>, <code>receiver.method(...) { body }</code> falls back through <code>&lt;receiver&gt;_&lt;name&gt;</code> for bare-name calls inside <code>body</code>.</li><li><strong>Ref cells</strong> (<code>ref(v)</code> / <code>ref_get</code> / <code>ref_set</code>), shared mutable state for what isn't a captured local (a captured local that a closure sets is shared already).</li><li><strong>Boxed closures</strong> (<code>box_closure</code> / <code>unbox_closure</code>), heap-allocate a closure so it can be stored in <code>std.list</code> / struct fields.</li><li><strong><code>fn</code> type</strong>, the parameter type for "this function takes a closure"; invoked with <code>call(fn_var, args...)</code>.</li></ul>
 <p><strong>Same-line rule</strong> (line 100+): a trailing block is attached to a call only when <code>{</code> appears on the same line as the call's closing <code>)</code>. A <code>{</code> on the next line is an independent block. This is what stops <code>result = build()\n{ ... }</code> from greedily consuming the bare block as <code>build</code>'s closure. The <code>()</code> is never optional: <code>serve { port(1) }</code> is the name <code>serve</code> and then a bare block, and a function's name alone as a statement calls nothing, so it is an error at the name, bare or qualified (<code>my_lib.serve</code>), that says to write <code>serve() { ... }</code> (#3188).</p>
 <p><strong>Separate axis, fluent method chaining (UFCS):</strong> the two axes above are the <em>block</em> DSL (a trailing block fills structure). The <em>value-chain</em> primitive is orthogonal: <code>x.f(args)</code> desugars to <code>f(x, args)</code> when <code>f</code>'s first parameter matches <code>typeof(x)</code>, so calls chain left-to-right (<code>expect(5).to_equal(5).to_be_gt(0)</code>). It works on imported library surfaces and is a strict last-resort that never shadows a module/field call. See <a href="#fluent-method-chaining-ufcs">Fluent Method Chaining (UFCS)</a>.</p>
 <h2 id="background">Background</h2>
@@ -731,10 +731,30 @@ action = || {
 <pre><code>base = 100
 adder = | x: int | -&gt; x + base    // captures 'base'
 result = call(adder, 42)         // 142</code></pre>
+<p>What a capture is depends on what the closures do with it:</p>
+<ul><li><strong>A local that some closure sets is shared.</strong> The function and every closure that captures it, those made inside other closures too, read and write one variable, whoever sets it and whenever. Setting is <code>n = ...</code>, <code>n += 1</code>, a <code>push</code> into a slice, or a store into a field of a struct or an element of a <code>T[N]</code> array that the variable holds by value.</li><li><strong>A local that closures only read is copied</strong> when the closure is made. The function may set it afterwards, and the closure keeps what it had. A handle or a pointer is copied too, so both still reach the one thing it points at.</li></ul>
+<pre><code>main() {
+    copied = <span class="num">1</span>
+    show = || { println(<span class="str">"copied ${copied}"</span>) }
+    copied = <span class="num">2</span>
+    show()
+
+    shared = <span class="num">1</span>
+    add = || { shared = shared + <span class="num">1</span> }
+    tell = || { println(<span class="str">"shared ${shared}"</span>) }
+    shared = <span class="num">5</span>
+    add()
+    tell()
+    println(<span class="str">"and here ${shared}"</span>)
+}</code></pre>
+<pre><code>copied 1
+shared 6
+and here 6</code></pre>
 <h2 id="invoking-closures">Invoking Closures</h2>
 <p>Use the <code>call()</code> builtin:</p>
 <pre><code>doubler = | x: int | -&gt; x * 2
 result = call(doubler, 21)    // 42</code></pre>
+<p>A <code>fn</code> with no signature, a parameter <code>f: fn</code> or a struct's field, says nothing of what the closure takes and returns. The place the result goes into says it: a typed binding (<code>let s: string = call(f)</code>), a cast (<code>call(f) as *P</code>), a <code>return</code>, an argument, a field, each also through the branches of an <code>if</code> or a <code>match</code>. With nothing to say it, as in <code>s = call(f)</code>, the result is an <code>int</code>, and the compiler warns. An array given to such a closure reaches a slice parameter (<code>names: string[]</code>) with its length.</p>
 <p>A closure-typed local is called directly too, <code>doubler(21)</code>, and so is a closure kept in a struct field (<code>cb: fn</code>): <code>h.cb(21)</code> is the same call as <code>call(h.cb, 21)</code>, on a struct value or through a pointer to one.</p>
 <h2 id="closures-as-function-parameters">Closures as Function Parameters</h2>
 <p>Functions declare closure parameters with the <code>fn</code> type:</p>
@@ -1070,7 +1090,7 @@ inc = | r: ptr | { ref_set(r, ref_get(r) + 1) }
 call(inc, count)         // mutates shared state
 call(inc, count)
 println(ref_get(count))  // 2</code></pre>
-<p>Ref cells work because closures capture the pointer by value, all closures holding the same pointer see the same heap location.</p>
+<p>Ref cells work because the pointer is copied into each closure: all closures holding the same pointer see the same heap location.</p>
 <p><strong>API:</strong></p>
 <ul><li><code>ref(value)</code> create a ref cell (heap-allocated <code>intptr_t</code>)</li><li><code>ref_get(r)</code> read the value, as <code>long</code>: the cell is pointer-wide, so a value above 2^31 comes back whole</li><li><code>ref_set(r, value)</code> write a new value</li><li><code>ref_free(r)</code> free the cell (or use <code>defer ref_free(r)</code>)</li></ul>
 <h3 id="lazy-values">Lazy Values</h3>
@@ -1270,7 +1290,7 @@ forward(x: Floats, w: Floats, b: Floats, a: Floats, ins: int, outs: int) -&gt; *
 <div class="tw"><table><thead><tr><th>Feature</th><th>Smalltalk</th><th>Ruby</th><th>Groovy</th><th>Aether</th></tr></thead><tbody><tr><td>Block/closure syntax</td><td><code>[:x | x * 2]</code></td><td><code>{|x| x * 2}</code></td><td><code>{x -&gt; x * 2}</code></td><td><code>\|x\| -&gt; x * 2</code></td></tr><tr><td>Trailing block</td><td><code>do: [...]</code></td><td><code>method do ... end</code></td><td><code>method { ... }</code></td><td><code>method() { ... }</code></td></tr><tr><td>Implicit receiver</td><td><code>self</code> in block</td><td><code>instance_eval</code></td><td>Delegate</td><td><code>_ctx: ptr</code> convention</td></tr><tr><td>Builder pattern</td><td>Cascades</td><td>Shoes, Sinatra</td><td>SwingBuilder</td><td>Trailing blocks + context stack</td></tr><tr><td>Fluent method chain</td><td>Cascades (<code>;</code>)</td><td>method chaining</td><td>method chaining</td><td>UFCS (<code>x.f()</code> → <code>f(x)</code>)</td></tr><tr><td>Callback storage</td><td>Block variables</td><td>Procs/lambdas</td><td>Closures</td><td><code>fn</code> type + <code>call()</code></td></tr><tr><td>Shared mutable state</td><td>Instance vars</td><td><code>@variables</code></td><td>Delegate fields</td><td><code>ref()</code> cells</td></tr></tbody></table></div>
 <h2 id="implementation-notes">Implementation Notes</h2>
 <p>Closures compile to C as:</p>
-<ul><li>A <code>_AeClosure</code> struct: <code>{ void (*fn)(void); void* env; }</code></li><li>Hoisted static functions: <code>_closure_fn_N(_closure_env_N* _env, params...)</code></li><li>Heap-allocated environment structs for captured variables</li><li>NULL environment for zero-capture closures</li></ul>
+<ul><li>A <code>_AeClosure</code> struct: <code>{ void (*fn)(void); void* env; }</code></li><li>Hoisted static functions: <code>_closure_fn_N(_closure_env_N* _ae_env, params...)</code></li><li>Heap-allocated environment structs for captured variables</li><li>NULL environment for zero-capture closures</li></ul>
 <p>The builder context stack is each thread's own C array:</p>
 <ul><li><code>_aether_ctx_push(void*)</code> / <code>_aether_ctx_pop()</code> / <code>_aether_ctx_get()</code></li><li>Blocks on different threads (actors on different scheduler threads) never see each other's contexts, and <code>builder_depth()</code> counts the thread's own</li><li>The first 64 levels are the thread's own storage, with no allocation; a deeper stack goes on the heap until the blocks are half that deep again, so nesting has no fixed limit and a thread whose blocks have all ended holds no heap for it</li></ul>
 <p>Trailing blocks (parameterless <code>{ }</code>) are inlined at the call site, no closure allocation, no function pointer overhead. They are pure syntactic sugar for sequential code with automatic context management.</p>
@@ -1292,7 +1312,7 @@ forward(x: Floats, w: Floats, b: Floats, a: Floats, ins: int, outs: int) -&gt; *
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.1034 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.1035 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>
