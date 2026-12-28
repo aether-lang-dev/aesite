@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.1039</span>
+      <span class="vtag">v0.1040</span>
     </nav>
   </div>
 </header>
@@ -761,7 +761,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
     }
     <span class="com">// A payload that travelled in the message is copied to the actor's</span>
     <span class="com">// _aether_step_inline, the last member of its struct (#3534).</span>
-    <span class="kw">void</span>* _msg_data = aether_message_take_payload(&amp;self-&gt;_aether_base, &amp;msg,
+    <span class="kw">void</span>* _ae_msg_data = aether_message_take_payload(&amp;self-&gt;_aether_base, &amp;msg,
                                                   &amp;self-&gt;_aether_step_inline);
     <span class="kw">int</span> _msg_id = msg.type;
 
@@ -777,12 +777,12 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
     <span class="kw">return</span>;
 
     handle_MessageA:
-        self-&gt;_aether_base.step_payload = _msg_data;
+        self-&gt;_aether_base.step_payload = _ae_msg_data;
         self-&gt;_aether_base.step_type = _msg_id;
-        ActorName_handle_MessageA(self, _msg_data);
+        ActorName_handle_MessageA(self, _ae_msg_data);
         self-&gt;_aether_base.step_payload = NULL;
-        _aether_msg_release_MessageA(_msg_data);   <span class="com">// what its fields own</span>
-        aether_message_payload_done(_msg_data, &amp;self-&gt;_aether_step_inline);  <span class="com">// a heap copy is freed</span>
+        _aether_msg_release_MessageA(_ae_msg_data);   <span class="com">// what its fields own</span>
+        aether_message_payload_done(_ae_msg_data, &amp;self-&gt;_aether_step_inline);  <span class="com">// a heap copy is freed</span>
         <span class="kw">return</span>;
 }</code></pre>
 <h3 id="a-message-that-is-not-handled">A message that is not handled</h3>
@@ -939,7 +939,7 @@ Stack trace (most recent call first):
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.1039 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.1040 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>
