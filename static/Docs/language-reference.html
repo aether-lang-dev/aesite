@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.1045</span>
+      <span class="vtag">v0.1046</span>
     </nav>
   </div>
 </header>
@@ -1148,7 +1148,7 @@ greet(name: string) -&gt; string {
     println("Hello")
 }</code></pre>
 <p>There is no <code>void</code> keyword in the return-type position, a missing return-type annotation IS the void declaration (<code>-&gt; void</code>, the conventional spelling, means the same). The <code>main()</code> function is the entry point and is always void.</p>
-<p><strong>Builtin names cannot be redefined.</strong> A call to a builtin (<code>isolate</code>, <code>consume</code>, <code>release</code>, <code>make</code>, <code>sizeof</code>, <code>typeof</code>, <code>sleep</code>, …) is lowered by name, so a user function spelled the same would compile and never run; the definition is refused instead: <code>'isolate' is a builtin function and cannot be redefined … rename it (e.g. 'isolate_')</code>. A user function whose name is a <em>C library</em> symbol (<code>read</code>, <code>time</code>, <code>index</code>, <code>remove</code>, …) is fine: it is emitted under a mangled C name in every position: direct calls, <code>f as fn(...)</code>, and as a bare <code>fn</code> value.</p>
+<p><strong>Builtin names cannot be redefined.</strong> A call to a builtin (<code>isolate</code>, <code>consume</code>, <code>release</code>, <code>make</code>, <code>sizeof</code>, <code>typeof</code>, <code>sleep</code>, …) is lowered by name, so a user function spelled the same would compile and never run; the definition is refused instead: <code>'isolate' is a builtin function and cannot be redefined … rename it (e.g. 'isolate_')</code>. That is a program's function. A module (a file with an <code>exports(...)</code> list) may define one, since its importers write <code>box.release(h)</code>; a bare <code>release(h)</code> in the module is then the module's own, whether the file is imported, checked, run or built as a library, except that <code>free</code> of a slice is still the builtin where the module's <code>free</code> takes something else. An <code>@extern("sym")</code> bound under a builtin's name is the C function it binds, in a program too. A user function whose name is a <em>C library</em> symbol (<code>read</code>, <code>time</code>, <code>index</code>, <code>remove</code>, …) is fine: it is emitted under a mangled C name in every position: direct calls, <code>f as fn(...)</code>, and as a bare <code>fn</code> value.</p>
 <p><strong><code>main()</code> takes no parameters.</strong> There is no Aether-side <code>main(argc, argv)</code> form, the signature is uniform across every program. The runtime stashes the C-side <code>argc</code> / <code>argv</code> at startup (the codegen wraps your zero-arg <code>main()</code> in a C <code>int main(int argc, char** argv)</code> that calls <code>aether_args_init(argc, argv)</code> before any user code runs), and Aether code reaches command-line arguments through <code>std.os</code>:</p>
 <pre><code><span class="kw">import</span> std.os
 
@@ -3961,7 +3961,7 @@ process_file(path: string) {
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.1045 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.1046 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>
