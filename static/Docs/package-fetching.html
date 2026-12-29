@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.1046</span>
+      <span class="vtag">v0.1047</span>
     </nav>
   </div>
 </header>
@@ -695,9 +695,11 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
     else printf <span class="str">'%s\0%s\n'</span> <span class="str">"$f"</span> <span class="str">"$(sha256sum "</span>$f<span class="str">" | cut -d' ' -f1)"</span>; fi
   done | sha256sum</code></pre>
 <h2 id="where-the-bytes-come-from">Where the bytes come from</h2>
-<p>Every forge serves an archive of a tag, and of its default branch, over HTTPS. <code>ae add</code> asks for that archive, never for a clone:</p>
+<p>Every forge serves an archive of a tag, of a commit, and of its default branch, over HTTPS. <code>ae add</code> asks for that archive, never for a clone:</p>
 <div class="tw"><table><thead><tr><th>Host</th><th>Archive of a tag</th><th>Tag list</th></tr></thead><tbody><tr><td><code>github.com</code></td><td><code>codeload.github.com/&lt;owner&gt;/&lt;repo&gt;/tar.gz/refs/tags/&lt;tag&gt;</code></td><td><code>api.github.com/repos/&lt;owner&gt;/&lt;repo&gt;/tags</code></td></tr><tr><td><code>gitlab.com</code>, <code>gitlab.*</code></td><td><code>&lt;host&gt;/&lt;path&gt;/-/archive/&lt;tag&gt;/&lt;repo&gt;-&lt;tag&gt;.tar.gz</code></td><td><code>&lt;host&gt;/api/v4/projects/&lt;path&gt;/repository/tags</code></td></tr><tr><td><code>bitbucket.org</code></td><td><code>bitbucket.org/&lt;owner&gt;/&lt;repo&gt;/get/&lt;tag&gt;.tar.gz</code></td><td><code>api.bitbucket.org/2.0/repositories/&lt;owner&gt;/&lt;repo&gt;/refs/tags</code></td></tr><tr><td><code>codeberg.org</code>, Gitea, Forgejo</td><td><code>&lt;host&gt;/&lt;path&gt;/archive/&lt;tag&gt;.tar.gz</code></td><td><code>&lt;host&gt;/api/v1/repos/&lt;path&gt;/tags</code></td></tr><tr><td>any other host</td><td>Gitea's layout, then GitLab's</td><td>Gitea's</td></tr></tbody></table></div>
-<p>The default branch is the ref <code>HEAD</code> in each layout. A version is tried as <code>v&lt;version&gt;</code> and then as written, so <code>@1.2.0</code> and <code>@v1.2.0</code> both find a tag named either way. When no archive answers, <code>ae add</code> prints why for each URL and lists the tags the forge has.</p>
+<p>The default branch is the ref <code>HEAD</code> in each layout. A version is tried as <code>v&lt;version&gt;</code> and then as written, so <code>@1.2.0</code> and <code>@v1.2.0</code> both find a tag named either way.</p>
+<p>A version of 40 hex digits (or 64, in a SHA-256 repository) is a full commit id, for a repository with no tags: <code>ae add github.com/acme/widget@&lt;commit&gt;</code>. It takes the tag's place in each URL above, except that GitHub's has no <code>refs/tags/</code>. No tag and no release artifact is looked for. A shortened id is taken for a tag name. GitHub also serves, under a repository's name, commits that exist only in a fork of it, so copy the id from the repository's own history.</p>
+<p>When no archive answers, <code>ae add</code> prints why for each URL and lists the tags the forge has.</p>
 <p><code>AE_RELEASE_BASE_URL</code> replaces the forge with a mirror laid out as Gitea's archive endpoint is:</p>
 <pre><code>&lt;mirror&gt;/&lt;host&gt;/&lt;owner&gt;/&lt;repo&gt;/archive/&lt;tag&gt;.tar.gz
 &lt;mirror&gt;/&lt;host&gt;/&lt;owner&gt;/&lt;repo&gt;/archive/HEAD.tar.gz
@@ -744,7 +746,7 @@ ae add github.com/acme/widget --update          <span class="com"># what the pin
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.1046 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.1047 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>
