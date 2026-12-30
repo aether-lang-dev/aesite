@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.1049</span>
+      <span class="vtag">v0.1051</span>
     </nav>
   </div>
 </header>
@@ -793,6 +793,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
 <p>An ask (<code>actor ? Msg {}</code>) sends its message with a reply slot (<code>Message._reply_slot</code>) and blocks on the slot until the handler's <code>reply</code> fills it or the timeout passes. When no reply can come, the slot says why and the asker returns at once, not at the timeout (#3151):</p>
 <ul><li>an ask to an actor that is already dead (panicked or released) is not sent;</li><li>an ask whose message is dropped undelivered (its target died or was released on the way, or the mailbox it waited in was drained at the death) fails as dead;</li><li>an ask whose handler panics with it in hand fails from the step's panic barrier as "died before it replied";</li><li>an ask whose handler returns without replying fails when its step ends, as "returned without replying";</li><li>if the runtime cannot allocate the reply slot or copy the request, it sends nothing and restores the thread and core state (#3387).</li><li>if the runtime cannot copy the reply, the handler may already have changed the actor's state. The runtime releases the undelivered reply.</li></ul>
 <p>In either case, <code>value, err = actor ? Msg {}</code> reports <code>out of memory</code>, and a library call ends with <code>AETHER_OUT_OF_MEMORY</code>. Retrying an increment on that error alone can count it twice. If you need to retry, give the request an ID and have the actor recognize repeats.</p>
+<p>The reply says which of its bytes are the value, of what type, and what releases the rest (<code>AetherReplyValue</code>); the ask says which type it reads (#4295). <code>aether_reply_take</code> moves the value to the asker, converting a number to the number wanted, and releases what is left. A value of another type stays unread: the whole reply is released and the ask reports <code>the reply is of another type</code>.</p>
 <p>The slot rides in the ask's own message, which the ask builds itself (#3395). It is never handed to the send through the thread: the send can step its target inline, and a message that handler sends carries no slot.</p>
 <p>The ask a handler holds is part of its thread's step context, with the actor stepping. A step can run inside another (a send steps an idle actor of the same core inline, and a cooperative ask polls until its reply), so each step starts with no ask of its own and gives the enclosing step its context back when it ends: a handler that sends, or asks, before it replies still answers its own asker. The ask is one part of a step's context ("The delivery contract", item 5, has the rest).</p>
 <p><code>v, err = actor ? Msg {}</code> reads the reason (the language reference's Ask Pattern lists them); <code>v = actor ? Msg {}</code> gives the reply type's zero value for any of them, as it does at a timeout.</p>
@@ -939,7 +940,7 @@ Stack trace (most recent call first):
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.1049 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.1051 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>

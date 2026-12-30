@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.1049</span>
+      <span class="vtag">v0.1051</span>
     </nav>
   </div>
 </header>
@@ -711,7 +711,7 @@ main() { run() }</code></pre>
 <h2 id="optimisation-levels--o0-against--o2">Optimisation levels: -O0 against -O2</h2>
 <p><code>ae build</code> compiles the generated C at <code>-O2</code>; <code>ae run</code> and <code>ae build --quick</code> compile it at <code>-O0 -g</code>. The <code>.ae</code> corpus used to run only at <code>-O2</code>, so a bug that shows only at <code>-O0</code> passed every sweep and reached the people using <code>ae run</code>: a stack canary tripping on an overflow that <code>-O2</code> lays out harmlessly, a read of uninitialised memory, a string read after its owner was freed. #1957, #2128 and #2484 had that shape.</p>
 <p><code>make test-ae-opt-diff</code> (#2488) builds every program <code>make test-ae</code> builds at both levels, runs both, and compares stdout and the exit code. The list is the sweep's own (<code>tests/scripts/ae_sweep_list.sh</code>, which <code>test-ae</code> reads too), so the two cannot drift apart. Each program is built the way the sweep builds it, and both of its binaries run from the same path one after the other, so a program that prints <code>argv[0]</code> agrees with itself. A difference fails the target and prints both sides; a program that fails to build at either level fails it too.</p>
-<p>CI runs it on the Linux / GCC leg only, after <code>make ci</code>. The sweep there has just built every program at <code>-O2</code> with the same compiler and flags, so those builds are normally served from the build cache and the step costs about one <code>-O0</code> sweep.</p>
+<p>CI runs it in a job of its own on Linux with GCC (<code>ci.yml</code> <code>ci-opt-diff</code>). It was a step after <code>make ci</code>, served the <code>-O2</code> builds from the build cache, until the two together neared the job's time limit on a slow runner. After a local <code>make ci</code> the <code>-O2</code> builds still come from the cache.</p>
 <p>Its carveouts live in <code>tests/differential/opt_diff_carveouts.txt</code>, as <code>&lt;program&gt; &lt;reason&gt;</code>, and follow the rules above: reported on every run, an error if the program no longer exists. A carved-out program still has its exit codes compared, so a crash at one level is caught in it too; only its stdout is excused. A program belongs there only when its stdout varies from run to run at a single level (a clock, a pid, an interleaving of threads). One that prints the same thing each time at each level, but something different between them, is a bug in the compiler or in the test, and is fixed instead.</p>
 <p><code>OPT_DIFF_ONLY=&lt;regex&gt;</code> narrows a run to the matching programs, for re-running the ones a sweep reported.</p>
 <h2 id="undefined-behaviour-the-corpus-under-ubsan">Undefined behaviour: the corpus under UBSan</h2>
@@ -742,7 +742,7 @@ main() { run() }</code></pre>
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.1049 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.1051 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>

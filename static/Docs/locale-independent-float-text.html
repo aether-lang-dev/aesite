@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.1049</span>
+      <span class="vtag">v0.1051</span>
     </nav>
   </div>
 </header>
@@ -747,7 +747,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
 <span class="kw">int</span>    aether_c_snprintf_double(<span class="kw">char</span>* buf, <span class="kw">size_t</span> n, <span class="kw">const</span> <span class="kw">char</span>* fmt, <span class="kw">double</span> v);
 <span class="kw">double</span> aether_c_strtod(<span class="kw">const</span> <span class="kw">char</span>* s, <span class="kw">char</span>** endptr);
 <span class="kw">float</span>  aether_c_strtof(<span class="kw">const</span> <span class="kw">char</span>* s, <span class="kw">char</span>** endptr);</code></pre>
-<p><code>fmt</code> is restricted to a caller-supplied float conversion (<code>"%g"</code>, <code>"%.17g"</code>, <code>"%f"</code>); it is not a general printf passthrough. Document that, and assert/reject anything with more than one conversion specifier if cheap to do so.</p>
+<p><code>fmt</code> is restricted to a caller-supplied float conversion (<code>"%g"</code>, <code>"%.17g"</code>, <code>"%f"</code>); it is not a general printf passthrough. Since #3844 a plain <code>"%g"</code> or <code>"%f"</code>, or one with a precision up to 17, is written without libc, so it has no locale to follow. The backends below serve the other conversions, a long double, infinities, NaNs and subnormals, a <code>"%f"</code> of more than 17 digits, and the rare value whose rounding libc is left to decide. Document that, and assert/reject anything with more than one conversion specifier if cheap to do so.</p>
 <p>Each backend must:</p>
 <ul><li>preserve <code>errno</code> semantics exactly as the callers expect (<code>ERANGE</code> checks at <code>aether_string.c:1048</code>, <code>:1068</code> depend on it): set <code>errno = 0</code> before, and do not let the locale save/restore clobber it after;</li><li>restore the previous locale on <strong>every</strong> return path including error returns;</li><li>be a straight passthrough when the backend is <code>_l</code>-based (no state to restore);</li><li>degrade to a plain <code>snprintf</code>/<code>strtod</code> passthrough when <code>AETHER_HAS_LOCALE_CONV == 0</code> (WASM, newlib/embedded): correct by construction there, <strong>not</strong> the rejected post-hoc fallback (§3).</li></ul>
 <p>Two <code>_l</code>-backend footguns the implementer must not macro-alias over:</p>
@@ -818,7 +818,7 @@ LOCPATH=<span class="str">"$PWD/loc"</span> ./my_test                           
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.1049 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.1051 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>
