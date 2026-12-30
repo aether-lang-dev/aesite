@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.1047</span>
+      <span class="vtag">v0.1049</span>
     </nav>
   </div>
 </header>
@@ -830,6 +830,7 @@ exports (DERIVED)
 // consumer.ae
 import hub
 x = hub.DERIVED        // resolves to the definition in layout_consts</code></pre>
+<p>When several of the module's imports export that name, the one that names it is re-exported (<code>import jobs (undo)</code>), then a glob import (<code>import jobs (*)</code>), whatever order the imports are in. If no import binds the bare name, it is the first import that exports it, so name the one you mean.</p>
 <p>Re-export is opt-in through the <code>exports</code> list, transitive (a hub may re-export a symbol another hub re-exports), and cycle-guarded. It is also precise: a locally-defined export is never treated as a re-export, so if a module both defines a name and imports one, the local definition wins. The resolver redirects an unresolved <code>hub.X</code> to the origin module that defines it, and the merge pass pulls that origin definition into the program under the origin's namespace.</p>
 <h2 id="cross-module-method-call-syntax-ufcs">Cross-module method-call syntax (UFCS)</h2>
 <p>A method-style call <code>x.f(args)</code> is rewritten to the free-function call <code>f(x, args)</code> when no field or method named <code>f</code> applies. The target <code>f</code> may be defined in an imported module, not only in the same file. Same-file functions take precedence, and the rewrite is a last resort, it fires only when the call does not already resolve as a normal function or a struct field, so it never shadows an existing binding. This is what lets a fluent chain such as <code>expect(x).to_equal(y)</code> span module boundaries.</p>
@@ -1058,7 +1059,7 @@ main() {
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.1047 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.1049 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>
