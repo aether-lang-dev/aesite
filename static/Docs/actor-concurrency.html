@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.1053</span>
+      <span class="vtag">v0.1054</span>
     </nav>
   </div>
 </header>
@@ -870,6 +870,7 @@ Stack trace (most recent call first):
 <p>A native fault is not a panic: a read through a null pointer ends the program with SIGSEGV. With <code>AETHER_CATCH_SIGNALS=1</code> in the environment, on Linux, macOS and the BSDs, a fault becomes one:</p>
 <ul><li>inside an actor's step, any SIGSEGV, SIGBUS or SIGFPE;</li><li>inside a <code>try</code> anywhere else, a read or write through a null pointer (up to 64 KB into what it should point at) and an integer division fault. Any other fault still ends the program.</li></ul>
 <p>A null access or a division fault runs the frame's defers and releases what it held, as <code>panic()</code> does. After any other fault the heap cannot be trusted, so nothing is run or released, and what the frame held leaks. All of this is best effort, for a program that would rather lose one window than all of them: a null pointer handed to a C function can fault while that function holds a lock. And the C compiler may drop a read it can see is of null, so such a read can do anything.</p>
+<p>Build with <code>ae build --null-check</code> for a check that does not depend on a signal: each field or element reached through a raw pointer (<code>p.v</code> with <code>p: *P</code>, an index into <code>p as int[]</code>), read or written, tests the pointer first, and null panics ("null_pointer: field 'v' reached through a null pointer at app.ae:12:5"). It needs no environment variable, works on every target, and the C compiler cannot drop the access first. Only null is tested: a pointer to freed memory passes, and so does one computed from null. A null handed to C, or to <code>std.mem</code>, is not tested either.</p>
 <p>Running out of stack is never recovered from the signal, which comes at the deepest point, often in the middle of <code>malloc</code>. Build with <code>ae build --stack-check</code> instead: each function that calls another compares its stack with the thread's limit as it starts, and panics ("stack exhausted in f") while 128 KB (a quarter, on a small stack) are left. It works at both optimisation levels, on Windows too, and on any thread of the operating system's; not on wasm, in a cooperative build, or on a stack the program made itself. The check costs little in a function that does some work and most in one that only calls: <code>fib(38)</code> takes about twice as long with it. C code and closures' bodies are not checked, so a single C call that needs more than the reserve still overflows. The flag also has the C compiler keep every call a call (<code>-fno-optimize-sibling-calls</code>). It otherwise makes a loop of some recursions, such as <code>return f(n + 1)</code>, and one without end would spin for ever and never reach the check. A deep recursion that does end, and ran as such a loop, now uses stack. If you compile <code>aetherc --stack-check</code>'s C yourself, pass that flag too.</p>
 <h3 id="heap-cleanup-on-unwind">Heap cleanup on unwind</h3>
 <p>A caught panic releases what the scopes it leaves hold, as their exits would have. While a panic frame is live (a <code>try</code>/<code>catch</code> block, or the scheduler's per-step barrier for an actor handler), every place that owns a value (a string local or temporary, a struct local, an argument the call must release) is recorded in an unwind journal by its address where it is declared or first set, and so is every plain <code>defer</code> of those scopes. <code>aether_panic()</code> drains the innermost frame's entries before it jumps, newest first: each place releases what it holds at that moment and is left empty, and each <code>defer</code> runs. <code>defer try</code> and <code>defer catch</code> do not run on a panic.</p>
@@ -946,7 +947,7 @@ Stack trace (most recent call first):
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.1053 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.1054 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>

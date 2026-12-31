@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.1053</span>
+      <span class="vtag">v0.1054</span>
     </nav>
   </div>
 </header>
@@ -1290,7 +1290,7 @@ forward(x: Floats, w: Floats, b: Floats, a: Floats, ins: int, outs: int) -&gt; *
 <div class="tw"><table><thead><tr><th>Feature</th><th>Smalltalk</th><th>Ruby</th><th>Groovy</th><th>Aether</th></tr></thead><tbody><tr><td>Block/closure syntax</td><td><code>[:x | x * 2]</code></td><td><code>{|x| x * 2}</code></td><td><code>{x -&gt; x * 2}</code></td><td><code>\|x\| -&gt; x * 2</code></td></tr><tr><td>Trailing block</td><td><code>do: [...]</code></td><td><code>method do ... end</code></td><td><code>method { ... }</code></td><td><code>method() { ... }</code></td></tr><tr><td>Implicit receiver</td><td><code>self</code> in block</td><td><code>instance_eval</code></td><td>Delegate</td><td><code>_ctx: ptr</code> convention</td></tr><tr><td>Builder pattern</td><td>Cascades</td><td>Shoes, Sinatra</td><td>SwingBuilder</td><td>Trailing blocks + context stack</td></tr><tr><td>Fluent method chain</td><td>Cascades (<code>;</code>)</td><td>method chaining</td><td>method chaining</td><td>UFCS (<code>x.f()</code> → <code>f(x)</code>)</td></tr><tr><td>Callback storage</td><td>Block variables</td><td>Procs/lambdas</td><td>Closures</td><td><code>fn</code> type + <code>call()</code></td></tr><tr><td>Shared mutable state</td><td>Instance vars</td><td><code>@variables</code></td><td>Delegate fields</td><td><code>ref()</code> cells</td></tr></tbody></table></div>
 <h2 id="implementation-notes">Implementation Notes</h2>
 <p>Closures compile to C as:</p>
-<ul><li>A <code>_AeClosure</code> struct: <code>{ void (*fn)(void); void* env; }</code></li><li>Hoisted static functions: <code>_closure_fn_N(_closure_env_N* _ae_env, params...)</code></li><li>Heap-allocated environment structs for captured variables</li><li>NULL environment for zero-capture closures</li></ul>
+<ul><li>A <code>_AeClosure</code> struct: <code>{ void (*fn)(void); void* env; }</code></li><li>Hoisted static functions: <code>_closure_fn_N(void* _ae_env_p, params...)</code>, whose first line names the environment typed (<code>_closure_env_N* _ae_env</code>), so the function has the type a closure value is called through</li><li>Heap-allocated environment structs for captured variables</li><li>NULL environment for zero-capture closures</li></ul>
 <p>The builder context stack is each thread's own C array:</p>
 <ul><li><code>_aether_ctx_push(void*)</code> / <code>_aether_ctx_pop()</code> / <code>_aether_ctx_get()</code></li><li>Blocks on different threads (actors on different scheduler threads) never see each other's contexts, and <code>builder_depth()</code> counts the thread's own</li><li>The first 64 levels are the thread's own storage, with no allocation; a deeper stack goes on the heap until the blocks are half that deep again, so nesting has no fixed limit and a thread whose blocks have all ended holds no heap for it</li></ul>
 <p>Trailing blocks (parameterless <code>{ }</code>) are inlined at the call site, no closure allocation, no function pointer overhead. They are pure syntactic sugar for sequential code with automatic context management.</p>
@@ -1312,7 +1312,7 @@ forward(x: Floats, w: Floats, b: Floats, a: Floats, ins: int, outs: int) -&gt; *
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.1053 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.1054 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>
