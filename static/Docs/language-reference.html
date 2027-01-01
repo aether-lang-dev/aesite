@@ -571,7 +571,7 @@ main code{font-family:var(--mono);font-size:.85em;background:var(--bg-2);border:
       <a href="/repl.html">Examples</a>
       <a href="/Docs/getting-started.html" class="on">Docs</a>
       <a class="src" href="https://github.com/aether-lang-dev/aether">Source</a>
-      <span class="vtag">v0.1055</span>
+      <span class="vtag">v0.1058</span>
     </nav>
   </div>
 </header>
@@ -1810,7 +1810,7 @@ defer catch log("C")
 defer try   log("T")</code></pre>
 <p>a successful return logs <code>T</code>, <code>A</code>; an error return logs <code>C</code>, <code>A</code>.</p>
 <p><strong>Cost.</strong> One predictable compare on the return path, and not even that where the outcome is known at compile time. An <code>expr!</code> propagation is <em>always</em> an error exit and a bare <code>return v</code> is <em>always</em> a success exit, so in a <code>T!</code> function both are resolved statically and no guard is emitted at all. As with a plain <code>defer</code>, the bodies are emitted inline at each exit; a plain <code>defer</code> is also recorded in the unwind journal while a <code>try</code> is live, so a caught panic runs it.</p>
-<p><strong>They only mean something in a function that can fail.</strong> In a function with no error channel, a <code>defer catch</code> could never fire and a <code>defer try</code> is just a plain <code>defer</code>, so the compiler warns rather than silently accepting code that does not do what it says:</p>
+<p><strong>They only mean something in a function that can fail</strong>, or that a <a href="#return-e-from-f-a-return-across-several-calls"><code>return E from f</code></a> may leave. In any other function a <code>defer catch</code> could never fire and a <code>defer try</code> is just a plain <code>defer</code>, so the compiler warns rather than silently accepting code that does not do what it says:</p>
 <pre><code>warning: `defer catch` in a function that cannot fail: it will never run.
 Give the function an error result (`-&gt; (T, string)` or `-&gt; T!`), or use a plain `defer`.</code></pre>
 <h3 id="use-cases">Use Cases</h3>
@@ -1953,6 +1953,40 @@ r = safe_divide(x, y) or {
 }</code></pre>
 <p>Used outside a <code>T!</code> function, <code>expr!</code> is <em>unwrap-or-trap</em>: it panics on a non-empty error slot (catchable with <code>try</code>/<code>catch</code>). Both <code>!</code> and <code>or</code> accept any <code>(value, err)</code> tuple, not just <code>T!</code> returns.</p>
 <p>The value either gives is yours, as a call's result is, whatever its type: a string, a struct, a slice, a closure, a fixed-size array. When the error slot is non-empty, the value beside it is released and <code>or</code>'s default is taken as a binding takes it, so <code>d</code> in <code>x = f() or d</code> is still <code>d</code>'s afterwards (a slice moves out of <code>d</code>, as it does in <code>x = d</code>). An optional's <code>??</code> follows the same rule. A slice of the function's own array given by either is still that array's, so it does not leave the function (E0900): <code>return f() or arr</code> is refused where <code>return arr</code> is.</p>
+<h4 id="return-e-from-f-a-return-across-several-calls"><code>return E from f</code>: a return across several calls</h4>
+<p><code>return E from f</code> ends the innermost active call of <code>f</code> with the result <code>E</code>. Every function between the <code>return</code> and that call is left as one that failed, so a helper deep in a parser reports an error without each level on the way handing it on:</p>
+<pre><code>import std.string
+
+// "3+4+5" -&gt; 12
+sum(s: string) -&gt; (int, string) {
+    return terms(s, 0), ""
+}
+
+terms(s: string, at: int) -&gt; int {
+    v = digit(s, at)
+    if at + 1 == string.length(s) { return v }
+    return v + terms(s, at + 2)
+}
+
+digit(s: string, at: int) -&gt; int {
+    c = string.char_at(s, at)
+    if c &lt; 48 || c &gt; 57 {
+        return 0, "no digit at ${at}" from sum
+    }
+    return c - 48
+}
+
+main() {
+    for s in ["3+4+5", "3+x"] {
+        v, err = sum(s)
+        println("${v} '${err}'")
+    }
+}</code></pre>
+<pre><code>12 ''
+0 'no digit at 2'</code></pre>
+<ul><li><strong><code>E</code> is checked as <code>return E</code> in <code>f</code>.</strong> <code>f</code> must be able to fail (its result is <code>T!</code>, or a tuple whose last part is a <code>string</code>), and <code>E</code> must be a failure: a literal <code>""</code> for the error, or a lone value from a <code>T!</code> function, is a compile error, and so is a slice other than <code>null</code>. Inside <code>f</code> itself the clause means nothing, and the compiler warns.</li><li><strong>Every function left takes its error exit</strong>: defers run, last first, <code>defer catch</code> among them and <code>defer try</code> not, what it owns is released, and its <code>try</code> blocks and builder contexts end. <code>defer catch</code> is thus meaningful in a function with no error result of its own, when it may be left this way. What follows the call in its statement is not evaluated: in <code>f(g(), h())</code>, <code>h</code> does not run when <code>g</code> leaves.</li><li><strong>A panic wins.</strong> When a <code>defer</code> of a function being left panics, the return is abandoned and the panic goes to the nearest <code>catch</code>.</li><li><strong>Every call path is checked.</strong> A call that may leave through <code>f</code> must be made inside a call of <code>f</code>, whatever functions lie between; otherwise it is E0907, which names the path. Only direct calls are followed, trailing and builder blocks included, which are part of the function they are written in. What starts a path of its own, or is called by code that could not stop, may not reach one: <code>main</code>, an actor's handler, a closure or <code>callback</code> block, a function used as a value, a <code>@c_callback</code>, a <code>defer</code>, a guard or a contract, and an export of a module or of an <code>--emit=lib</code> library. <code>f</code> is a function of the same module.</li></ul>
+<p><code>ae check</code> lists, for each function of the file returned from this way, the functions that do it (<code>note: 'sum' is returned from by: terms, digit</code>).</p>
+<p><strong>Cost.</strong> A function that may be left this way takes one hidden pointer for each function it may return from, and each call of it is followed by one test. A program without the form pays nothing. <code>from</code> is an ordinary name anywhere else.</p>
 <h3 id="panics-panic-try-and-catch">Panics: <code>panic</code>, <code>try</code> and <code>catch</code></h3>
 <p>An error result is for a failure the caller expects and handles; a panic is for a bug. <code>panic("reason")</code> unwinds to the nearest enclosing <code>try</code>, whose <code>catch name { ... }</code> block runs with the reason bound to <code>name</code>. The runtime raises the same kind of panic for a broken contract, an index out of range, <code>x!</code> on <code>none</code> and a call through an empty closure, each reason starting with its <a href="#panic-categories">category</a>. Outside any <code>try</code> a panic prints its reason and ends the program; in an actor's handler it ends that actor. What the scopes it leaves hold is released, and their plain <code>defer</code>s run.</p>
 <pre><code>average(xs: int[]) -&gt; int {
@@ -4006,7 +4040,7 @@ process_file(path: string) {
     <div class="foot-brand">
       <span class="ae">ae</span>
       <p class="foot-tag">Actors that compile to C.</p>
-      <p class="foot-status">v0.1055 &middot; pre-1.0, actively developed</p>
+      <p class="foot-status">v0.1058 &middot; pre-1.0, actively developed</p>
     </div>
     <div class="foot-col">
       <h3 class="foot-h">Docs</h3>
